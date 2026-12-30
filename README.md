@@ -45,3 +45,12 @@ Die fertige Debug-APK liegt anschließend unter:
    adb install -r app/build/outputs/apk/debug/app-debug.apk
    ```
 3. **BentoDrop TV** erscheint direkt mit Banner-Kachel im Fire-TV-Startbildschirm.
+
+## Web-App (ohne APK im Fire-TV Silk-Browser spielen)
+Im Ordner `web/` liegt eine vollständige Browser-Version mit **HTML5 Canvas**, **Web Audio API** und **Multi-Gamepad-Support** (`navigator.getGamepads()` für bis zu 4 Bluetooth-Controller, plus Tastatur & Klick/Touch).
+
+- **GitHub Pages aktivieren:** Im Repo unter **Settings → Pages → Source: GitHub Actions** auswählen.
+- Danach läuft das Spiel automatisch unter: `https://hovingu.github.io/bento-drop/`
+- Einfach im **Amazon Silk Browser** auf dem Fire TV öffnen, als Lesezeichen speichern und bei Bedarf oben links auf **Vollbild** klicken.
+- **Tastatur lokal:** `←/→` oder `A/D` (Spalte/Figur), `Leertaste/Enter` (Greifen/Start), `X` (KI-Bot), `Y/R` (Board-Reset / Modus in Lobby), `P/Esc` (Pause).
+
