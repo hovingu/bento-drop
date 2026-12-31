@@ -11,6 +11,7 @@ import com.bentodrop.tv.model.PlayerBoard
 import com.bentodrop.tv.model.PlayerSlot
 import com.bentodrop.tv.model.ShotEffect
 import com.bentodrop.tv.model.SlotKind
+import com.bentodrop.tv.model.WinnerHandicap
 import kotlin.math.cos
 import kotlin.math.sin
 import kotlin.random.Random
@@ -53,13 +54,28 @@ class GameEngine(
     var lastRoundWinner: PlayerSlot? = null
         private set
 
+    var pendingHandicap: WinnerHandicap? = null
+        private set
+
+    var pendingHandicapSlot: PlayerSlot? = null
+        private set
+
     var animTime: Float = 0f
         private set
+
+    companion object {
+        const val ROUND_OVER_DURATION = 1.8f
+        const val ROUND_OVER_INPUT_LOCK = 0.8f
+        const val COUNTDOWN_DURATION = 3.3f
+    }
 
     var countdownNumber: Int = 3
         private set
     private var countdownTimer: Float = 0f
     private var lastCountdownTick: Int = 4
+
+    var roundOverElapsed: Float = 0f
+        private set
 
     private var battlePushTimer: Float = 0f
     private var battlePushInterval: Float = 6.0f
@@ -252,6 +268,8 @@ class GameEngine(
         }
         roundNumber = 1
         lastRoundWinner = null
+        pendingHandicap = null
+        pendingHandicapSlot = null
         if (selectedMode == GameMode.SOLO_PUZZLE && soloLevel < 1) {
             soloLevel = 1
         }
@@ -290,8 +308,29 @@ class GameEngine(
         )
 
         for (slot in chosenSlots) {
+            val h = if (selectedMode != GameMode.SOLO_PUZZLE && pendingHandicapSlot === slot) pendingHandicap else null
+            val boardCols = if (h == WinnerHandicap.EXTRA_TRIO && selectedMode == GameMode.RACE) {
+                BoardGenerator.generateSolvableBoard(
+                    seed = currentBoardSeed,
+                    trioCount = currentTrioCount + 1,
+                    maxColHeight = currentMaxColHeight + 1,
+                    dishVariety = currentDishVariety
+                )
+            } else {
+                generatedColumns
+            }
             val board = PlayerBoard(slot)
-            board.reset(generatedColumns)
+            board.reset(boardCols)
+            board.handicap = h
+            if (h == WinnerHandicap.EXTRA_TRIO && selectedMode == GameMode.BATTLE) {
+                board.pushTopRow(BoardGenerator.generateBattleRow(rng, dishVariety = 5))
+            }
+            if (h == WinnerHandicap.LATE_START) {
+                board.stunTimer = 0.8f
+            }
+            if (h == WinnerHandicap.PENALTY_HEADSTART && selectedMode == GameMode.BATTLE) {
+                board.penaltyProgress = 0.45f
+            }
             activeBoards.add(board)
         }
 
@@ -300,7 +339,7 @@ class GameEngine(
         battlePushInterval = 6.2f
         battlePushTimer = battlePushInterval
 
-        countdownTimer = 2.6f
+        countdownTimer = COUNTDOWN_DURATION
         countdownNumber = 3
         lastCountdownTick = 4
         phase = GamePhase.COUNTDOWN
@@ -312,13 +351,16 @@ class GameEngine(
      */
     private fun resetPlayerBoard(board: PlayerBoard) {
         if (board.eliminated || board.finished) return
+        val keptHandicap = board.handicap
+        val extraTrio = selectedMode == GameMode.RACE && keptHandicap == WinnerHandicap.EXTRA_TRIO
         val regenerated = BoardGenerator.generateSolvableBoard(
             seed = currentBoardSeed,
-            trioCount = currentTrioCount,
-            maxColHeight = currentMaxColHeight,
+            trioCount = if (extraTrio) currentTrioCount + 1 else currentTrioCount,
+            maxColHeight = if (extraTrio) currentMaxColHeight + 1 else currentMaxColHeight,
             dishVariety = currentDishVariety
         )
         board.reset(regenerated)
+        board.handicap = keptHandicap
         board.floatingTexts.add(
             FloatingText(0.5f, 0.45f, -0.14f, "NEUSTART!", Color.parseColor("#FFF59D"), 0.8f, 0.8f, 1.05f)
         )
@@ -395,6 +437,7 @@ class GameEngine(
     }
 
     private fun handleRoundOverInput(action: ControllerManager.Action) {
+        if (roundOverElapsed < ROUND_OVER_INPUT_LOCK) return
         if (action == ControllerManager.Action.CONFIRM_OR_SHOOT || action == ControllerManager.Action.START) {
             sound.playUiClick()
             if (selectedMode == GameMode.SOLO_PUZZLE) {
@@ -410,6 +453,7 @@ class GameEngine(
     }
 
     private fun handleMatchOverInput(action: ControllerManager.Action) {
+        if (roundOverElapsed < ROUND_OVER_INPUT_LOCK) return
         if (action == ControllerManager.Action.CONFIRM_OR_SHOOT || action == ControllerManager.Action.START) {
             sound.playUiClick()
             startNewMatch()
@@ -500,7 +544,7 @@ class GameEngine(
             board.mistakes++
             board.comboCount = 0
             board.comboTimer = 0f
-            board.stunTimer = PlayerBoard.STUN_DURATION
+            board.stunTimer = if (board.handicap == WinnerHandicap.LONGER_STUN) 1.25f else PlayerBoard.STUN_DURATION
             board.shakeTimer = PlayerBoard.SHAKE_DURATION
             board.flashTimer = 0.35f
             board.flashColor = Color.parseColor("#D32F2F")
@@ -562,7 +606,10 @@ class GameEngine(
 
     private fun triggerRoundWin(winner: PlayerSlot) {
         lastRoundWinner = winner
+        roundOverElapsed = 0f
         if (selectedMode == GameMode.SOLO_PUZZLE) {
+            pendingHandicap = null
+            pendingHandicapSlot = null
             sound.playVictory()
             phase = GamePhase.ROUND_OVER
             return
@@ -570,10 +617,14 @@ class GameEngine(
 
         winner.roundWins++
         sound.playVictory()
-        phase = if (winner.roundWins >= winsNeeded) {
-            GamePhase.MATCH_OVER
+        if (winner.roundWins >= winsNeeded) {
+            pendingHandicap = null
+            pendingHandicapSlot = null
+            phase = GamePhase.MATCH_OVER
         } else {
-            GamePhase.ROUND_OVER
+            pendingHandicapSlot = winner
+            pendingHandicap = WinnerHandicap.pickRandom(selectedMode, rng)
+            phase = GamePhase.ROUND_OVER
         }
     }
 
@@ -589,9 +640,9 @@ class GameEngine(
                 GamePhase.COUNTDOWN -> {
                     countdownTimer -= dt
                     val newTick = when {
-                        countdownTimer > 1.8f -> 3
-                        countdownTimer > 1.0f -> 2
-                        countdownTimer > 0.2f -> 1
+                        countdownTimer > 2.3f -> 3
+                        countdownTimer > 1.3f -> 2
+                        countdownTimer > 0.3f -> 1
                         else -> 0
                     }
                     if (newTick < lastCountdownTick) {
@@ -646,8 +697,17 @@ class GameEngine(
 
                 GamePhase.ROUND_OVER,
                 GamePhase.MATCH_OVER -> {
+                    roundOverElapsed += dt
                     for (board in activeBoards) {
                         updateBoardEffects(board, dt)
+                    }
+                    if (phase == GamePhase.ROUND_OVER && roundOverElapsed >= ROUND_OVER_DURATION) {
+                        if (selectedMode == GameMode.SOLO_PUZZLE) {
+                            soloLevel++
+                        } else {
+                            roundNumber++
+                        }
+                        setupRound()
                     }
                 }
 

@@ -212,12 +212,44 @@
   let currentTrioCount = 8;
   let currentMaxH = 7;
   let currentVariety = 5;
+  const ROUND_OVER_DURATION = 1.8;
+  const ROUND_OVER_INPUT_LOCK = 0.8;
+  const COUNTDOWN_DURATION = 3.3;
+
+  const HANDICAPS = {
+    EXTRA_TRIO: { id: 'EXTRA_TRIO', label: '+1 TRIO', battleLabel: '+1 REIHE', short: '3 Gerichte mehr', battleShort: '1 Reihe höher' },
+    LATE_START: { id: 'LATE_START', label: 'START +0,8 s', battleLabel: 'START +0,8 s', short: '0,8 s später los', battleShort: '0,8 s später los' },
+    LONGER_STUN: { id: 'LONGER_STUN', label: 'FEHLER 1,25 s', battleLabel: 'FEHLER 1,25 s', short: 'Längerer Fehler-Stun', battleShort: 'Längerer Fehler-Stun' },
+    PENALTY_HEADSTART: { id: 'PENALTY_HEADSTART', label: 'STRAFE 45 %', battleLabel: 'STRAFE 45 %', short: 'Straf-Balken gefüllt', battleShort: 'Straf-Balken gefüllt' },
+    STEAM_FOG: { id: 'STEAM_FOG', label: 'DAMPF-NEBEL', battleLabel: 'DAMPF-NEBEL', short: 'Leicht vernebelte Sicht', battleShort: 'Leicht vernebelte Sicht' }
+  };
+
+  function pickRandomHandicap(mode) {
+    const pool = mode === 'BATTLE'
+      ? [HANDICAPS.EXTRA_TRIO, HANDICAPS.LATE_START, HANDICAPS.LONGER_STUN, HANDICAPS.PENALTY_HEADSTART, HANDICAPS.STEAM_FOG]
+      : [HANDICAPS.EXTRA_TRIO, HANDICAPS.LATE_START, HANDICAPS.LONGER_STUN, HANDICAPS.STEAM_FOG];
+    return pool[Math.floor(Math.random() * pool.length)];
+  }
+
+  function handicapLabel(h, mode) {
+    if (!h) return '';
+    return mode === 'BATTLE' ? h.battleLabel : h.label;
+  }
+
+  function handicapShort(h, mode) {
+    if (!h) return '';
+    return mode === 'BATTLE' ? h.battleShort : h.short;
+  }
+
   let countdownTimer = 0;
   let countdownNum = 3;
   let lastCountdownTick = 4;
+  let roundOverElapsed = 0;
   let battlePushTimer = 6.2;
   let battlePushInterval = 6.2;
   let lastWinner = null;
+  let pendingHandicap = null;
+  let pendingHandicapSlot = null;
   let pauseIdx = 0;
   const pauseItems = ['Fortsetzen', 'Runde neu starten', 'Zurück zur Lobby'];
   let animTime = 0;
@@ -275,6 +307,8 @@
     slots.forEach(s => { s.roundWins = 0; });
     roundNumber = 1;
     lastWinner = null;
+    pendingHandicap = null;
+    pendingHandicapSlot = null;
     setupRound();
   }
 
@@ -290,33 +324,47 @@
     currentMaxH = mode === 'BATTLE' ? 5 : 7;
 
     const initialCols = generateSolvableBoard(currentSeed, currentTrioCount, currentMaxH, currentVariety);
-    activeBoards = chosen.map(slot => ({
-      slot,
-      cols: initialCols.map(c => c.slice()),
-      cursor: 2,
-      held: [],
-      stun: 0,
-      shake: 0,
-      flash: 0,
-      flashColor: C.ochre,
-      penalty: 0,
-      pushOffset: 0,
-      score: 0,
-      combo: 0,
-      comboTimer: 0,
-      eliminated: false,
-      finished: false,
-      deadlocked: false,
-      botCooldown: 0.45 + slot.index * 0.15,
-      botDeadlockTimer: 0,
-      particles: [],
-      texts: [],
-      shots: []
-    }));
+    activeBoards = chosen.map(slot => {
+      const h = (mode !== 'SOLO' && pendingHandicapSlot === slot) ? pendingHandicap : null;
+      let cols = initialCols.map(c => c.slice());
+      if (h && h.id === 'EXTRA_TRIO') {
+        if (mode === 'RACE') {
+          cols = generateSolvableBoard(currentSeed, currentTrioCount + 1, currentMaxH + 1, currentVariety).map(c => c.slice());
+        } else if (mode === 'BATTLE') {
+          for (let c = 0; c < COLUMNS; c++) {
+            cols[c].unshift(Math.floor(Math.random() * DISHES.length));
+          }
+        }
+      }
+      return {
+        slot,
+        cols,
+        cursor: 2,
+        held: [],
+        handicap: h,
+        stun: (h && h.id === 'LATE_START') ? 0.8 : 0,
+        shake: 0,
+        flash: 0,
+        flashColor: C.ochre,
+        penalty: (h && h.id === 'PENALTY_HEADSTART' && mode === 'BATTLE') ? 0.45 : 0,
+        pushOffset: 0,
+        score: 0,
+        combo: 0,
+        comboTimer: 0,
+        eliminated: false,
+        finished: false,
+        deadlocked: false,
+        botCooldown: 0.45 + slot.index * 0.15,
+        botDeadlockTimer: 0,
+        particles: [],
+        texts: [],
+        shots: []
+      };
+    });
 
     battlePushInterval = 6.2;
     battlePushTimer = battlePushInterval;
-    countdownTimer = 2.4;
+    countdownTimer = COUNTDOWN_DURATION;
     countdownNum = 3;
     lastCountdownTick = 4;
     phase = 'COUNTDOWN';
@@ -324,7 +372,10 @@
 
   function resetPlayerBoard(board) {
     if (!board || board.eliminated || board.finished) return;
-    board.cols = generateSolvableBoard(currentSeed, currentTrioCount, currentMaxH, currentVariety);
+    const isExtraTrioRace = currentMode().id === 'RACE' && board.handicap && board.handicap.id === 'EXTRA_TRIO';
+    board.cols = isExtraTrioRace
+      ? generateSolvableBoard(currentSeed, currentTrioCount + 1, currentMaxH + 1, currentVariety)
+      : generateSolvableBoard(currentSeed, currentTrioCount, currentMaxH, currentVariety);
     board.held = [];
     board.cursor = 2;
     board.stun = 0;
@@ -402,7 +453,7 @@
       board.held = [];
       board.combo = 0;
       board.comboTimer = 0;
-      board.stun = STUN_DURATION;
+      board.stun = (board.handicap && board.handicap.id === 'LONGER_STUN') ? 1.25 : STUN_DURATION;
       board.shake = SHAKE_DURATION;
       board.flash = 0.34;
       board.flashColor = C.terracotta;
@@ -438,13 +489,24 @@
 
   function triggerRoundWin(winnerSlot) {
     lastWinner = winnerSlot;
+    roundOverElapsed = 0;
     sfx.victory();
     if (currentMode().id === 'SOLO') {
+      pendingHandicap = null;
+      pendingHandicapSlot = null;
       phase = 'ROUND_OVER';
       return;
     }
     winnerSlot.roundWins += 1;
-    phase = winnerSlot.roundWins >= roundsToWin ? 'MATCH_OVER' : 'ROUND_OVER';
+    if (winnerSlot.roundWins >= roundsToWin) {
+      pendingHandicap = null;
+      pendingHandicapSlot = null;
+      phase = 'MATCH_OVER';
+    } else {
+      pendingHandicapSlot = winnerSlot;
+      pendingHandicap = pickRandomHandicap(currentMode().id);
+      phase = 'ROUND_OVER';
+    }
   }
 
   function spawnSparks(board, x, y, color, count, steam) {
@@ -540,6 +602,7 @@
       return;
     }
     if (phase === 'ROUND_OVER') {
+      if (roundOverElapsed < ROUND_OVER_INPUT_LOCK) return;
       if (action === 'CONFIRM' || action === 'START') {
         sfx.ui();
         if (currentMode().id === 'SOLO') soloLevel++; else roundNumber++;
@@ -550,6 +613,7 @@
       return;
     }
     if (phase === 'MATCH_OVER') {
+      if (roundOverElapsed < ROUND_OVER_INPUT_LOCK) return;
       if (action === 'CONFIRM' || action === 'START') { sfx.ui(); startNewMatch(); }
       else if (action === 'B' || action === 'BACK') { phase = 'LOBBY'; sfx.ui(); }
     }
@@ -1034,10 +1098,24 @@
 
     if (phase === 'COUNTDOWN') {
       ctx.fillStyle = 'rgba(21,23,26,0.45)'; ctx.fillRect(0, 0, w, h);
+      const subLbl = currentMode().id === 'SOLO' ? `LEVEL ${soloLevel}` : `RUNDE ${roundNumber}`;
+      ctx.textAlign = 'center';
+      ctx.font = `bold ${h * 0.048}px sans-serif`;
+      ctx.fillStyle = C.ink; ctx.fillText(subLbl, w * 0.5 + 3, h * 0.34 + 3);
+      ctx.fillStyle = C.beige; ctx.fillText(subLbl, w * 0.5, h * 0.34);
       const lbl = countdownNum <= 0 ? 'LOS!' : String(countdownNum);
-      ctx.font = `bold ${h * 0.22}px sans-serif`; ctx.textAlign = 'center';
-      ctx.fillStyle = C.ink; ctx.fillText(lbl, w * 0.5 + 6, h * 0.56 + 6);
-      ctx.fillStyle = countdownNum <= 0 ? C.sage : C.ochre; ctx.fillText(lbl, w * 0.5, h * 0.56);
+      ctx.font = `bold ${h * 0.22}px sans-serif`;
+      ctx.fillStyle = C.ink; ctx.fillText(lbl, w * 0.5 + 6, h * 0.58 + 6);
+      ctx.fillStyle = countdownNum <= 0 ? C.sage : C.ochre; ctx.fillText(lbl, w * 0.5, h * 0.58);
+      if (currentMode().id !== 'SOLO' && pendingHandicap && pendingHandicapSlot) {
+        const bw = Math.min(w * 0.72, h * 0.92), bh = h * 0.082;
+        const bx = (w - bw) / 2, by = h * 0.68;
+        drawComicPanel(bx, by, bw, bh, 12, C.terracotta, C.ochre, 5, 3);
+        ctx.fillStyle = C.beige;
+        ctx.font = `bold ${h * 0.029}px sans-serif`;
+        const hText = `HANDICAP ${CHARACTERS[pendingHandicapSlot.charIdx].name}: ${handicapLabel(pendingHandicap, currentMode().id)}  ·  ${handicapShort(pendingHandicap, currentMode().id)}`;
+        ctx.fillText(hText, w * 0.5, by + bh * 0.64);
+      }
     } else if (phase === 'PAUSED') {
       ctx.fillStyle = 'rgba(21,23,26,0.72)'; ctx.fillRect(0, 0, w, h);
       const pw = w * 0.44, ph = h * 0.5, px = (w - pw) / 2, py = (h - ph) / 2;
@@ -1065,11 +1143,33 @@
         ctx.fillStyle = C.ochre; ctx.font = `bold ${h * (isMatch ? 0.056 : 0.044)}px sans-serif`;
         ctx.fillText(isMatch ? 'CHAMPION!' : (currentMode().id === 'SOLO' ? `LEVEL ${soloLevel} GESCHAFFT!` : CHARACTERS[lastWinner.charIdx].name), tx, py + ph * 0.28);
         ctx.fillStyle = C.beige; ctx.font = `bold ${h * (isMatch ? 0.042 : 0.03)}px sans-serif`;
-        ctx.fillText(isMatch ? CHARACTERS[lastWinner.charIdx].name : (currentMode().id === 'SOLO' ? CHARACTERS[lastWinner.charIdx].name : `gewinnt Runde ${roundNumber} (${lastWinner.roundWins}/${roundsToWin})`), tx, py + ph * 0.44);
-        ctx.fillStyle = C.sage; ctx.font = `bold ${h * 0.034}px sans-serif`;
-        ctx.fillText(isMatch ? 'A / START · Revanche' : (currentMode().id === 'SOLO' ? 'A / START · Nächstes Level' : 'A / START · Nächste Runde'), tx, py + ph * 0.72);
-        ctx.fillStyle = C.beigeMuted; ctx.font = `${h * 0.024}px sans-serif`;
-        ctx.fillText('B / Klick · Zurück', tx, py + ph * 0.85);
+        ctx.fillText(isMatch ? CHARACTERS[lastWinner.charIdx].name : (currentMode().id === 'SOLO' ? CHARACTERS[lastWinner.charIdx].name : `gewinnt Runde ${roundNumber} (${lastWinner.roundWins}/${roundsToWin})`), tx, py + ph * 0.42);
+        if (!isMatch && currentMode().id !== 'SOLO' && pendingHandicap) {
+          ctx.fillStyle = C.terracotta;
+          ctx.font = `bold ${h * 0.025}px sans-serif`;
+          ctx.fillText('Handicap nächste Runde: ???', tx, py + ph * 0.54);
+        }
+        ctx.fillStyle = C.sage; ctx.font = `bold ${h * 0.032}px sans-serif`;
+        if (isMatch) {
+          ctx.fillText('A / START · Revanche', tx, py + ph * 0.72);
+        } else {
+          ctx.fillText(currentMode().id === 'SOLO' ? 'Countdown zum nächsten Level...' : 'Countdown zur nächsten Runde...', tx, py + ph * 0.68);
+          const barW = (px + pw - pr.x - pr.w - 48) * 0.82;
+          const barH = Math.max(8, h * 0.016);
+          const barX = tx - barW / 2;
+          const barY = py + ph * 0.74;
+          const prog = Math.max(0, Math.min(1, roundOverElapsed / ROUND_OVER_DURATION));
+          ctx.fillStyle = C.panelDark;
+          roundRect(barX, barY, barW, barH, barH / 2); ctx.fill();
+          if (prog > 0) {
+            ctx.fillStyle = C.ochre;
+            roundRect(barX, barY, barW * prog, barH, barH / 2); ctx.fill();
+          }
+          ctx.strokeStyle = C.ink; ctx.lineWidth = 2;
+          roundRect(barX, barY, barW, barH, barH / 2); ctx.stroke();
+        }
+        ctx.fillStyle = C.beigeMuted; ctx.font = `${h * 0.023}px sans-serif`;
+        ctx.fillText(isMatch ? 'B / Klick · Zurück' : 'A / START: Sofort  ·  B: Lobby', tx, py + ph * 0.88);
       }
     }
   }
@@ -1088,15 +1188,44 @@
 
     ctx.textAlign = 'left'; ctx.fillStyle = C.beige;
     ctx.font = `bold ${Math.max(11, Math.min(20, hdrH * 0.27))}px sans-serif`;
-    ctx.fillText(CHARACTERS[b.slot.charIdx].name, rx + 20 + avSize, ry + hdrH * 0.44);
-    ctx.fillStyle = currentMode().id === 'SOLO' ? C.beigeMuted : C.ochre;
-    ctx.font = `${Math.max(10, Math.min(16, hdrH * 0.23))}px sans-serif`;
-    ctx.fillText(currentMode().id === 'SOLO' ? `${b.slot.label} · LVL ${soloLevel}` : `${b.slot.label} · ${b.slot.roundWins}/${roundsToWin}`, rx + 20 + avSize, ry + hdrH * 0.78);
+    ctx.fillText(CHARACTERS[b.slot.charIdx].name, rx + 20 + avSize, ry + hdrH * 0.42);
+    if (currentMode().id === 'SOLO') {
+      ctx.fillStyle = C.beigeMuted;
+      ctx.font = `${Math.max(10, Math.min(16, hdrH * 0.23))}px sans-serif`;
+      ctx.fillText(`${b.slot.label} · LVL ${soloLevel}`, rx + 20 + avSize, ry + hdrH * 0.78);
+    } else {
+      const pipStartX = rx + 20 + avSize;
+      const pipY = ry + hdrH * 0.73;
+      const availPipW = Math.max(40, rw - (20 + avSize) - Math.max(58, rw * 0.24));
+      const pipStep = Math.min(Math.max(11, hdrH * 0.22), availPipW / (roundsToWin + 1.8));
+      const pipR = Math.max(4.5, Math.min(hdrH * 0.105, pipStep * 0.39));
+      for (let i = 0; i < roundsToWin; i++) {
+        const px = pipStartX + pipR + i * pipStep;
+        const won = i < b.slot.roundWins;
+        ctx.beginPath();
+        ctx.arc(px, pipY, pipR, 0, Math.PI * 2);
+        ctx.fillStyle = won ? C.ochre : '#1D2024';
+        ctx.fill();
+        ctx.lineWidth = 1.6;
+        ctx.strokeStyle = won ? C.ink : C.beigeMuted;
+        ctx.stroke();
+        if (won) {
+          ctx.beginPath();
+          ctx.arc(px - pipR * 0.26, pipY - pipR * 0.26, pipR * 0.28, 0, Math.PI * 2);
+          ctx.fillStyle = C.highlightGold;
+          ctx.fill();
+        }
+      }
+      ctx.textAlign = 'left';
+      ctx.fillStyle = C.ochre;
+      ctx.font = `bold ${Math.max(11, Math.min(16, hdrH * 0.23))}px sans-serif`;
+      ctx.fillText(`${b.slot.roundWins}/${roundsToWin}`, pipStartX + roundsToWin * pipStep + 5, pipY + Math.max(3.5, hdrH * 0.08));
+    }
 
     const rest = b.cols.reduce((s, c) => s + c.length, 0) + b.held.length;
     ctx.textAlign = 'right'; ctx.fillStyle = C.beige;
     ctx.font = `bold ${Math.max(12, Math.min(20, hdrH * 0.29))}px sans-serif`;
-    ctx.fillText(currentMode().id === 'BATTLE' ? `${b.score}` : `${rest}`, rx + rw - 14, ry + hdrH * 0.62);
+    ctx.fillText(currentMode().id === 'BATTLE' ? `${b.score}` : `${rest}`, rx + rw - 14, ry + hdrH * 0.50);
 
     const playTop = ry + hdrH + rh * 0.02, shooterH = rh * 0.17;
     const playBottom = ry + rh - shooterH, playW = rw * 0.9, playH = playBottom - playTop;
@@ -1121,6 +1250,43 @@
           dimmed: isBot && target !== null && list[r] !== target
         });
       }
+    }
+
+    if (b.handicap && b.handicap.id === 'STEAM_FOG' && !b.eliminated && !b.finished) {
+      ctx.save();
+      for (let c = 0; c < COLUMNS; c++) {
+        const list = b.cols[c];
+        if (list.length <= 1) continue;
+        const fogH = (list.length - 1) * tileSize;
+        ctx.fillStyle = 'rgba(237,226,204,0.46)';
+        ctx.fillRect(gridLeft + c * tileSize + 2, playTop + pushPx, tileSize - 4, fogH);
+      }
+      ctx.fillStyle = 'rgba(237,226,204,0.34)';
+      for (let i = 0; i < 6; i++) {
+        const fx = gridLeft + ((i * 0.19 + 0.08 + Math.sin(animTime * 0.9 + i * 1.4) * 0.06) * gridW);
+        const fy = playTop + tileSize * (0.9 + (i % 3) * 1.15) + Math.cos(animTime * 1.1 + i) * tileSize * 0.18;
+        ctx.beginPath();
+        ctx.arc(fx, fy, tileSize * (0.48 + (i % 2) * 0.14), 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.restore();
+    }
+
+    if (b.handicap && !b.eliminated && !b.finished) {
+      const tagText = handicapLabel(b.handicap, currentMode().id);
+      const tagFont = Math.max(9, Math.min(13, hdrH * 0.19));
+      ctx.font = `bold ${tagFont}px sans-serif`;
+      const tagW = Math.min(rw * 0.56, ctx.measureText(tagText).width + 16);
+      const tagH = Math.max(15, tagFont + 6);
+      const tagX = rx + rw - tagW - 10;
+      const tagY = ry + hdrH + 4;
+      ctx.fillStyle = C.terracotta;
+      roundRect(tagX, tagY, tagW, tagH, tagH / 2); ctx.fill();
+      ctx.strokeStyle = C.ink; ctx.lineWidth = 1.6;
+      roundRect(tagX, tagY, tagW, tagH, tagH / 2); ctx.stroke();
+      ctx.textAlign = 'center';
+      ctx.fillStyle = C.beige;
+      ctx.fillText(tagText, tagX + tagW / 2, tagY + tagH * 0.72);
     }
 
     if (currentMode().id === 'BATTLE') {
@@ -1217,9 +1383,23 @@
 
     if (phase === 'COUNTDOWN') {
       countdownTimer -= dt;
-      const tick = countdownTimer > 1.6 ? 3 : (countdownTimer > 0.9 ? 2 : (countdownTimer > 0.2 ? 1 : 0));
+      const tick = countdownTimer > 2.3 ? 3 : (countdownTimer > 1.3 ? 2 : (countdownTimer > 0.3 ? 1 : 0));
       if (tick < lastCountdownTick) { lastCountdownTick = tick; countdownNum = tick; sfx.countdown(tick === 0); }
       if (countdownTimer <= 0) phase = 'PLAYING';
+    } else if (phase === 'ROUND_OVER' || phase === 'MATCH_OVER') {
+      roundOverElapsed += dt;
+      activeBoards.forEach(b => {
+        if (b.stun > 0) b.stun = Math.max(0, b.stun - dt);
+        if (b.shake > 0) b.shake = Math.max(0, b.shake - dt);
+        if (b.flash > 0) b.flash = Math.max(0, b.flash - dt);
+        b.shots = b.shots.filter(s => { s.p += dt / 0.14; return s.p < 1; });
+        b.particles = b.particles.filter(p => { p.life -= dt; p.x += p.vx * dt; p.y += p.vy * dt; p.vy += (p.steam ? -0.14 : 0.65) * dt; return p.life > 0; });
+        b.texts = b.texts.filter(t => { t.life -= dt; t.y += t.vy * dt; return t.life > 0; });
+      });
+      if (phase === 'ROUND_OVER' && roundOverElapsed >= ROUND_OVER_DURATION) {
+        if (currentMode().id === 'SOLO') soloLevel++; else roundNumber++;
+        setupRound();
+      }
     } else if (phase === 'PLAYING') {
       if (currentMode().id === 'BATTLE') {
         battlePushTimer -= dt;

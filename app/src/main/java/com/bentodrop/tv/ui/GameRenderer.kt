@@ -19,6 +19,8 @@ import com.bentodrop.tv.model.GameMode
 import com.bentodrop.tv.model.GamePhase
 import com.bentodrop.tv.model.PlayerBoard
 import com.bentodrop.tv.model.SlotKind
+import com.bentodrop.tv.model.WinnerHandicap
+import kotlin.math.cos
 import kotlin.math.min
 import kotlin.math.sin
 
@@ -528,14 +530,32 @@ class GameRenderer(private val resources: Resources) {
         textPaint.textAlign = Paint.Align.LEFT
         textPaint.color = BEIGE
         textPaint.textSize = (headerH * 0.28f).coerceIn(12f, 20f)
-        canvas.drawText(board.slot.character.displayName, avRect.right + 10f, ry + headerH * 0.44f, textPaint)
+        canvas.drawText(board.slot.character.displayName, avRect.right + 10f, ry + headerH * 0.42f, textPaint)
 
         if (engine.selectedMode != GameMode.SOLO_PUZZLE) {
-            subTextPaint.textAlign = Paint.Align.LEFT
-            subTextPaint.color = OCHRE
-            subTextPaint.textSize = (headerH * 0.24f).coerceIn(11f, 17f)
-            canvas.drawText("${board.slot.label} · ${board.slot.roundWins}/${engine.winsNeeded} Siege", avRect.right + 10f, ry + headerH * 0.78f, subTextPaint)
-            subTextPaint.textAlign = Paint.Align.CENTER
+            val pipStartX = avRect.right + 10f
+            val pipY = ry + headerH * 0.73f
+            val availPipW = (rw - (avRect.right - rx + 10f) - (rw * 0.24f).coerceAtLeast(62f)).coerceAtLeast(48f)
+            val total = engine.winsNeeded.coerceAtLeast(1)
+            val pipStep = min((headerH * 0.22f).coerceAtLeast(11f), availPipW / (total + 1.8f))
+            val pipR = (pipStep * 0.39f).coerceIn(4.5f, (headerH * 0.105f).coerceAtLeast(5f))
+            for (i in 0 until total) {
+                val px = pipStartX + pipR + i * pipStep
+                val won = i < board.slot.roundWins
+                fillPaint.color = if (won) OCHRE else Color.parseColor("#1D2024")
+                canvas.drawCircle(px, pipY, pipR, fillPaint)
+                strokePaint.color = if (won) INK else BEIGE_MUTED
+                strokePaint.strokeWidth = 1.6f
+                canvas.drawCircle(px, pipY, pipR, strokePaint)
+                if (won) {
+                    fillPaint.color = Color.parseColor("#FFF59D")
+                    canvas.drawCircle(px - pipR * 0.26f, pipY - pipR * 0.26f, pipR * 0.28f, fillPaint)
+                }
+            }
+            textPaint.textAlign = Paint.Align.LEFT
+            textPaint.color = OCHRE
+            textPaint.textSize = (headerH * 0.23f).coerceIn(11f, 16f)
+            canvas.drawText("${board.slot.roundWins}/$total", pipStartX + total * pipStep + 6f, pipY + textPaint.textSize * 0.34f, textPaint)
         } else {
             subTextPaint.textAlign = Paint.Align.LEFT
             subTextPaint.color = BEIGE_MUTED
@@ -553,7 +573,7 @@ class GameRenderer(private val resources: Resources) {
             "${board.totalTiles + board.heldChain.size} REST"
         }
         textPaint.textAlign = Paint.Align.RIGHT
-        canvas.drawText(infoRight, rx + rw - 14f, ry + headerH * 0.62f, textPaint)
+        canvas.drawText(infoRight, rx + rw - 14f, ry + headerH * 0.50f, textPaint)
         textPaint.textAlign = Paint.Align.CENTER
 
         // Spielfeld-Geometrie
@@ -610,6 +630,44 @@ class GameRenderer(private val resources: Resources) {
                     isTargetMatch = matchesTarget,
                     animTime = engine.animTime
                 )
+            }
+        }
+
+        if (board.handicap == WinnerHandicap.STEAM_FOG && !board.eliminated && !board.finished) {
+            fillPaint.color = Color.argb(118, 237, 226, 204)
+            for (c in 0 until PlayerBoard.COLUMNS) {
+                val colList = board.columns[c]
+                if (colList.size <= 1) continue
+                val colLeft = gridLeft + c * tileSize
+                val fogH = (colList.size - 1) * tileSize
+                canvas.drawRect(colLeft + 2f, playTop + pushOffsetPx, colLeft + tileSize - 2f, playTop + pushOffsetPx + fogH, fillPaint)
+            }
+            fillPaint.color = Color.argb(88, 237, 226, 204)
+            for (i in 0 until 6) {
+                val fx = gridLeft + (i * 0.19f + 0.08f + sin(engine.animTime * 0.9f + i * 1.4f) * 0.06f) * gridW
+                val fy = playTop + tileSize * (0.9f + (i % 3) * 1.15f) + cos(engine.animTime * 1.1f + i) * tileSize * 0.18f
+                canvas.drawCircle(fx, fy, tileSize * (0.48f + (i % 2) * 0.14f), fillPaint)
+            }
+        }
+
+        board.handicap?.let { h ->
+            if (!board.eliminated && !board.finished) {
+                val tagText = h.labelFor(engine.selectedMode)
+                val tagTextSize = (headerH * 0.19f).coerceIn(10f, 14f)
+                textPaint.textSize = tagTextSize
+                textPaint.textAlign = Paint.Align.CENTER
+                val tagW = (textPaint.measureText(tagText) + 18f).coerceAtMost(rw * 0.56f)
+                val tagH = (tagTextSize + 8f).coerceAtLeast(16f)
+                val tagX = rx + rw - tagW - 10f
+                val tagY = ry + headerH + 4f
+                val tagRect = RectF(tagX, tagY, tagX + tagW, tagY + tagH)
+                fillPaint.color = TERRACOTTA
+                canvas.drawRoundRect(tagRect, tagH / 2f, tagH / 2f, fillPaint)
+                strokePaint.color = INK
+                strokePaint.strokeWidth = 1.6f
+                canvas.drawRoundRect(tagRect, tagH / 2f, tagH / 2f, strokePaint)
+                textPaint.color = BEIGE
+                canvas.drawText(tagText, tagRect.centerX(), tagRect.centerY() + tagTextSize * 0.34f, textPaint)
             }
         }
 
@@ -753,13 +811,39 @@ class GameRenderer(private val resources: Resources) {
     private fun drawCountdownOverlay(canvas: Canvas, w: Float, h: Float, engine: GameEngine) {
         fillPaint.color = Color.argb(115, 21, 23, 26)
         canvas.drawRect(0f, 0f, w, h, fillPaint)
+        val subLbl = if (engine.selectedMode == GameMode.SOLO_PUZZLE) {
+            "LEVEL ${engine.soloLevel}"
+        } else {
+            "RUNDE ${engine.roundNumber}"
+        }
+        textPaint.textSize = h * 0.048f
+        textPaint.color = INK
+        canvas.drawText(subLbl, w * 0.5f + 3f, h * 0.34f + 3f, textPaint)
+        textPaint.color = BEIGE
+        canvas.drawText(subLbl, w * 0.5f, h * 0.34f, textPaint)
+
         val num = engine.countdownNumber
         val label = if (num <= 0) "LOS!" else num.toString()
         textPaint.textSize = h * 0.22f
         textPaint.color = INK
-        canvas.drawText(label, w * 0.5f + 6f, h * 0.56f + 6f, textPaint)
+        canvas.drawText(label, w * 0.5f + 6f, h * 0.58f + 6f, textPaint)
         textPaint.color = if (num <= 0) SAGE else OCHRE
-        canvas.drawText(label, w * 0.5f, h * 0.56f, textPaint)
+        canvas.drawText(label, w * 0.5f, h * 0.58f, textPaint)
+
+        val handicap = engine.pendingHandicap
+        val hSlot = engine.pendingHandicapSlot
+        if (engine.selectedMode != GameMode.SOLO_PUZZLE && handicap != null && hSlot != null) {
+            val bw = min(w * 0.72f, h * 0.92f)
+            val bh = h * 0.082f
+            val bx = (w - bw) / 2f
+            val by = h * 0.68f
+            val pillRect = RectF(bx, by, bx + bw, by + bh)
+            drawComicPanel(canvas, pillRect, 12f, TERRACOTTA, OCHRE, shadowOff = 5f, strokeWidth = 3f)
+            textPaint.color = BEIGE
+            textPaint.textSize = h * 0.029f
+            val hText = "HANDICAP ${hSlot.character.displayName}: ${handicap.labelFor(engine.selectedMode)}  ·  ${handicap.shortFor(engine.selectedMode)}"
+            canvas.drawText(hText, w * 0.5f, by + bh * 0.64f, textPaint)
+        }
     }
 
     private fun drawPauseOverlay(canvas: Canvas, w: Float, h: Float, engine: GameEngine) {
@@ -829,16 +913,44 @@ class GameRenderer(private val resources: Resources) {
             } else {
                 "gewinnt Runde ${engine.roundNumber} (${winner.roundWins}/${engine.winsNeeded})"
             }
-            canvas.drawText(sub, tx, rect.top + panelH * 0.49f, subTextPaint)
+            canvas.drawText(sub, tx, rect.top + panelH * 0.42f, subTextPaint)
+
+            if (engine.selectedMode != GameMode.SOLO_PUZZLE && engine.pendingHandicap != null) {
+                textPaint.color = TERRACOTTA
+                textPaint.textSize = h * 0.025f
+                canvas.drawText("Handicap nächste Runde: ???", tx, rect.top + panelH * 0.54f, textPaint)
+            }
 
             textPaint.color = SAGE
             textPaint.textSize = h * 0.032f
             val actionHint = if (engine.selectedMode == GameMode.SOLO_PUZZLE) {
-                "A / START  ·  Nächstes Level"
+                "Countdown zum nächsten Level..."
             } else {
-                "A / START  ·  Nächste Runde"
+                "Countdown zur nächsten Runde..."
             }
-            canvas.drawText(actionHint, tx, rect.top + panelH * 0.76f, textPaint)
+            canvas.drawText(actionHint, tx, rect.top + panelH * 0.68f, textPaint)
+
+            val barW = (rect.right - portRect.right - 48f) * 0.82f
+            val barH = (h * 0.016f).coerceAtLeast(8f)
+            val barX = tx - barW / 2f
+            val barY = rect.top + panelH * 0.74f
+            val barRadius = barH / 2f
+            val prog = (engine.roundOverElapsed / GameEngine.ROUND_OVER_DURATION).coerceIn(0f, 1f)
+            val barBg = RectF(barX, barY, barX + barW, barY + barH)
+            fillPaint.color = PANEL_DARK
+            canvas.drawRoundRect(barBg, barRadius, barRadius, fillPaint)
+            if (prog > 0f) {
+                val barFill = RectF(barX, barY, barX + barW * prog, barY + barH)
+                fillPaint.color = OCHRE
+                canvas.drawRoundRect(barFill, barRadius, barRadius, fillPaint)
+            }
+            strokePaint.color = INK
+            strokePaint.strokeWidth = 2f
+            canvas.drawRoundRect(barBg, barRadius, barRadius, strokePaint)
+
+            subTextPaint.color = BEIGE_MUTED
+            subTextPaint.textSize = h * 0.023f
+            canvas.drawText("A / START: Sofort  ·  B: Lobby", tx, rect.top + panelH * 0.86f, subTextPaint)
         }
     }
 
