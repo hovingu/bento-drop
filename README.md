@@ -12,8 +12,8 @@ Ein natives Android-/Fire-TV-Couch-Multiplayer-Puzzlespiel (Kotlin, Gradle, Min 
 - **Reverse-Generation:** Garantiert 100 % lösbare Boards mit durch 3 teilbarer Anzahl pro Gericht.
 - **3 Spielmodi:** **Rennen** (gleicher Seed, **mind. 5 Rundensiege** – Ziel: 5 / 7 / 9 Siege), **Kampf** (Endlos-Battle mit Straf-Reihen & roter Gefahrenlinie, Ziel: 5 / 7 / 9 Siege), **Solo-Puzzle** (aufsteigende Level & Sackgassen-Erkennung).
 - **Sackgasse & individueller Neustart:** In **Rennen** und **Solo-Puzzle** kann jeder Spieler sein eigenes Board jederzeit mit `Y` / `SELECT` / `R` (bei erkannter Sackgasse auch mit `A`) von vorne starten. Im Rennen laufen die anderen Spieler dabei normal weiter.
-- **6 spielbare Charaktere (eigene Porträts im Ligne-Claire-Stil):**
-  **Bento-Packesel**, **Snack-Schmugglerin**, **Onigiri-Flitzerin**, **Lauch-Druidin**, **Kellen-Kapitän**, **Soßen-Meister**
+- **9 spielbare Charaktere (eigene Porträts im Ligne-Claire-Stil):**
+  **Bento-Packesel**, **Snack-Schmugglerin**, **Onigiri-Flitzerin**, **Lauch-Druidin**, **Kellen-Kapitän**, **Soßen-Meister**, **Tee-Botin**, **Bento-Tischler**, **Maki-Angler**
 - **KI-Bots:** Freie Slots in der Lobby per `X` mit KI (Einfach / Mittel) füllen.
 
 ## Steuerung

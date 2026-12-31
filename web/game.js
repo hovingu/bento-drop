@@ -42,7 +42,10 @@
     { id: 'mi', name: 'Onigiri-Flitzerin', src: 'assets/char_mi.jpg', accent: '#C98A86' },
     { id: 'tram', name: 'Lauch-Druidin', src: 'assets/char_tram.jpg', accent: '#5B7E91' },
     { id: 'vi', name: 'Kellen-Kapitän', src: 'assets/char_vi.jpg', accent: '#6E8C73' },
-    { id: 'viet', name: 'Soßen-Meister', src: 'assets/char_viet.jpg', accent: '#7A6680' }
+    { id: 'viet', name: 'Soßen-Meister', src: 'assets/char_viet.jpg', accent: '#7A6680' },
+    { id: 'chi', name: 'Tee-Botin', src: 'assets/char_chi.jpg', accent: '#4E8A84' },
+    { id: 'don', name: 'Bento-Tischler', src: 'assets/char_don.jpg', accent: '#B57644' },
+    { id: 'hung', name: 'Maki-Angler', src: 'assets/char_hung.jpg', accent: '#4D7EA8' }
   ];
 
   const PLAYER_COLORS = ['#C96F53', '#6A92A8', '#7DA081', '#9B80A4'];
@@ -915,16 +918,17 @@
     ctx.fillStyle = C.ochre; ctx.font = `bold ${h * 0.028}px sans-serif`;
     ctx.fillText('4-SPIELER COUCH-PUZZLE  ·  ONIGIRI-TAL EDITION', w * 0.5, h * 0.272);
 
-    const marginX = w * 0.055, gap = w * 0.016;
+    const marginX = w * 0.030, gap = w * 0.009;
     const cw = (w - marginX * 2 - gap * (CHARACTERS.length - 1)) / CHARACTERS.length;
-    const ch = h * 0.38, ct = h * 0.355;
+    const ch = Math.min(h * 0.38, cw * 1.62);
+    const ct = h * 0.355 + (h * 0.38 - ch) / 2;
     CHARACTERS.forEach((char, i) => {
       const bob = Math.sin(animTime * 2.2 + i * 0.7) * h * 0.006;
       const cx = marginX + i * (cw + gap);
       drawComicPanel(cx, ct + bob, cw, ch, 12, 'rgba(38,42,47,0.93)', char.accent, 5, 3);
-      drawPortrait(i, cx + 8, ct + bob + 8, cw - 16, ch - h * 0.072, 8, false, false);
-      ctx.fillStyle = C.beige; ctx.font = `bold ${Math.max(12, cw * 0.095)}px sans-serif`;
-      ctx.fillText(char.name, cx + cw / 2, ct + bob + ch - h * 0.022);
+      drawPortrait(i, cx + 6, ct + bob + 6, cw - 12, ch - h * 0.062, 8, false, false);
+      ctx.fillStyle = C.beige; ctx.font = `bold ${Math.max(10, cw * 0.092)}px sans-serif`;
+      ctx.fillText(char.name, cx + cw / 2, ct + bob + ch - h * 0.020, cw - 10);
     });
 
     const bw = w * 0.42, bh = h * 0.105, bx = (w - bw) / 2, by = h * 0.79;

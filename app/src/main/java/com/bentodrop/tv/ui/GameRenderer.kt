@@ -256,13 +256,13 @@ class GameRenderer(private val resources: Resources) {
         subTextPaint.textSize = h * 0.028f
         canvas.drawText("4-SPIELER COUCH-PUZZLE  ·  ONIGIRI-TAL EDITION", w * 0.5f, h * 0.272f, subTextPaint)
 
-        // Alle 6 Charaktere als schicke Sammel-Karten-Reihe
+        // Alle 9 Charaktere als schicke Sammel-Karten-Reihe
         val chars = CharacterId.ALL
-        val cardGap = w * 0.016f
-        val marginX = w * 0.055f
+        val cardGap = w * 0.009f
+        val marginX = w * 0.030f
         val cardW = (w - marginX * 2f - cardGap * (chars.size - 1)) / chars.size
-        val cardH = h * 0.38f
-        val cardTop = h * 0.355f
+        val cardH = minOf(h * 0.38f, cardW * 1.62f)
+        val cardTop = h * 0.355f + (h * 0.38f - cardH) / 2f
 
         chars.forEachIndexed { idx, ch ->
             val bob = sin(engine.animTime * 2.2f + idx * 0.7f) * (h * 0.006f)
@@ -270,12 +270,12 @@ class GameRenderer(private val resources: Resources) {
             rect.set(cx, cardTop + bob, cx + cardW, cardTop + bob + cardH)
             drawComicPanel(canvas, rect, 12f, Color.argb(235, 38, 42, 47), ch.accentColor, shadowOff = 5f, strokeWidth = 3f)
 
-            val imgRect = RectF(cx + 8f, cardTop + bob + 8f, cx + cardW - 8f, cardTop + bob + cardH - h * 0.068f)
+            val imgRect = RectF(cx + 6f, cardTop + bob + 6f, cx + cardW - 6f, cardTop + bob + cardH - h * 0.060f)
             drawCharacterPortrait(canvas, ch, imgRect, 8f, faceCrop = false)
 
             textPaint.color = BEIGE
-            textPaint.textSize = (cardW * 0.098f).coerceIn(13f, 19f)
-            canvas.drawText(ch.displayName, rect.centerX(), rect.bottom - h * 0.024f, textPaint)
+            textPaint.textSize = (cardW * 0.090f).coerceIn(11f, 17f)
+            canvas.drawText(ch.displayName, rect.centerX(), rect.bottom - h * 0.020f, textPaint)
         }
 
         // Start-Button

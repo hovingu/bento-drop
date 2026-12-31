@@ -4,7 +4,7 @@ import android.graphics.Color
 import com.bentodrop.tv.R
 
 /**
- * Die 6 wählbaren Charaktere im Ligne-Claire-Stil.
+ * Die 9 wählbaren Charaktere im Ligne-Claire-Stil.
  */
 enum class CharacterId(
     val displayName: String,
@@ -40,6 +40,21 @@ enum class CharacterId(
         displayName = "Soßen-Meister",
         drawableRes = R.drawable.char_viet,
         accentColor = Color.parseColor("#7A6680") // Staub-Pflaume
+    ),
+    CHI(
+        displayName = "Tee-Botin",
+        drawableRes = R.drawable.char_chi,
+        accentColor = Color.parseColor("#4E8A84") // Tee-Jade
+    ),
+    DON(
+        displayName = "Bento-Tischler",
+        drawableRes = R.drawable.char_don,
+        accentColor = Color.parseColor("#B57644") // Zedernholz
+    ),
+    HUNG(
+        displayName = "Maki-Angler",
+        drawableRes = R.drawable.char_hung,
+        accentColor = Color.parseColor("#4D7EA8") // Flussblau
     );
 
     fun next(): CharacterId {
