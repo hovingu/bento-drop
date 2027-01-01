@@ -312,7 +312,7 @@
   let currentTrioCount = 8;
   let currentMaxH = 7;
   let currentVariety = 5;
-  const ROUND_OVER_DURATION = 1.8;
+  const ROUND_OVER_DURATION = 3.0;
   const ROUND_OVER_INPUT_LOCK = 0.8;
   const COUNTDOWN_DURATION = 3.3;
 
@@ -1064,11 +1064,7 @@
     }
     if (phase === 'ROUND_OVER') {
       if (roundOverElapsed < ROUND_OVER_INPUT_LOCK) return;
-      if (action === 'CONFIRM' || action === 'START') {
-        sfx.ui();
-        if (currentMode().id === 'SOLO') soloLevel++; else roundNumber++;
-        setupRound();
-      } else if (action === 'B' || action === 'BACK') {
+      if (action === 'B' || action === 'BACK') {
         phase = 'LOBBY'; sfx.ui();
       }
       return;
@@ -1174,7 +1170,7 @@
           shootColumn(p1.board);
         }
       }
-    } else if (phase === 'TITLE' || phase === 'ROUND_OVER' || phase === 'MATCH_OVER') {
+    } else if (phase === 'TITLE' || phase === 'MATCH_OVER') {
       onAction('kbd', 'TASTATUR', 'CONFIRM');
     }
   });
@@ -1866,7 +1862,8 @@
         if (isMatch) {
           ctx.fillText('A / START · Revanche', tx, py + ph * 0.83);
         } else {
-          ctx.fillText(currentMode().id === 'SOLO' ? 'Countdown zum nächsten Level...' : 'Countdown zur nächsten Runde...', tx, py + ph * 0.68);
+          const remaining = Math.max(0, Math.ceil(ROUND_OVER_DURATION - roundOverElapsed));
+          ctx.fillText(currentMode().id === 'SOLO' ? `Nächstes Level in ${remaining}...` : `Nächste Runde in ${remaining}...`, tx, py + ph * 0.68);
           const barW = (px + pw - pr.x - pr.w - 48) * 0.82;
           const barH = Math.max(8, h * 0.016);
           const barX = tx - barW / 2;
@@ -1882,7 +1879,7 @@
           roundRect(barX, barY, barW, barH, barH / 2); ctx.stroke();
         }
         ctx.fillStyle = C.beigeMuted; ctx.font = `${h * 0.023}px sans-serif`;
-        ctx.fillText(isMatch ? 'B / Klick · Zurück' : 'A / START: Sofort  ·  B: Lobby', tx, py + ph * 0.92);
+        ctx.fillText(isMatch ? 'B / Klick · Zurück' : 'B: Lobby', tx, py + ph * 0.92);
       }
     }
   }
