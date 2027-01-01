@@ -13,34 +13,34 @@ enum class WinnerHandicap(
     val battleShort: String
 ) {
     EXTRA_TRIO(
-        raceLabel = "+1 TRIO",
-        battleLabel = "+1 REIHE",
-        raceShort = "3 Gerichte mehr",
-        battleShort = "1 Reihe höher"
+        raceLabel = "+2 TRIOS",
+        battleLabel = "+2 REIHEN",
+        raceShort = "6 Gerichte mehr",
+        battleShort = "2 Reihen höher"
     ),
     LATE_START(
-        raceLabel = "START +0,8 s",
-        battleLabel = "START +0,8 s",
-        raceShort = "0,8 s später los",
-        battleShort = "0,8 s später los"
+        raceLabel = "START +1,8 s",
+        battleLabel = "START +1,8 s",
+        raceShort = "1,8 s später los",
+        battleShort = "1,8 s später los"
     ),
     LONGER_STUN(
-        raceLabel = "FEHLER 1,25 s",
-        battleLabel = "FEHLER 1,25 s",
-        raceShort = "Längerer Fehler-Stun",
-        battleShort = "Längerer Fehler-Stun"
+        raceLabel = "FEHLER 2,0 s",
+        battleLabel = "FEHLER 2,0 s",
+        raceShort = "Langer Fehler-Stun",
+        battleShort = "Langer Fehler-Stun"
     ),
     PENALTY_HEADSTART(
-        raceLabel = "STRAFE 45 %",
-        battleLabel = "STRAFE 45 %",
-        raceShort = "Straf-Balken gefüllt",
-        battleShort = "Straf-Balken gefüllt"
+        raceLabel = "STRAFE 75 %",
+        battleLabel = "STRAFE 75 %",
+        raceShort = "Straf-Balken fast voll",
+        battleShort = "Straf-Balken fast voll"
     ),
     STEAM_FOG(
         raceLabel = "DAMPF-NEBEL",
         battleLabel = "DAMPF-NEBEL",
-        raceShort = "Leicht vernebelte Sicht",
-        battleShort = "Leicht vernebelte Sicht"
+        raceShort = "Dichter Dampf-Nebel",
+        battleShort = "Dichter Dampf-Nebel"
     );
 
     fun labelFor(mode: GameMode): String = if (mode == GameMode.BATTLE) battleLabel else raceLabel

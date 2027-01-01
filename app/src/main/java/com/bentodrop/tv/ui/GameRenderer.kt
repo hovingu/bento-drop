@@ -634,7 +634,7 @@ class GameRenderer(private val resources: Resources) {
         }
 
         if (board.handicap == WinnerHandicap.STEAM_FOG && !board.eliminated && !board.finished) {
-            fillPaint.color = Color.argb(118, 237, 226, 204)
+            fillPaint.color = Color.argb(198, 237, 226, 204)
             for (c in 0 until PlayerBoard.COLUMNS) {
                 val colList = board.columns[c]
                 if (colList.size <= 1) continue
@@ -642,11 +642,11 @@ class GameRenderer(private val resources: Resources) {
                 val fogH = (colList.size - 1) * tileSize
                 canvas.drawRect(colLeft + 2f, playTop + pushOffsetPx, colLeft + tileSize - 2f, playTop + pushOffsetPx + fogH, fillPaint)
             }
-            fillPaint.color = Color.argb(88, 237, 226, 204)
-            for (i in 0 until 6) {
-                val fx = gridLeft + (i * 0.19f + 0.08f + sin(engine.animTime * 0.9f + i * 1.4f) * 0.06f) * gridW
-                val fy = playTop + tileSize * (0.9f + (i % 3) * 1.15f) + cos(engine.animTime * 1.1f + i) * tileSize * 0.18f
-                canvas.drawCircle(fx, fy, tileSize * (0.48f + (i % 2) * 0.14f), fillPaint)
+            fillPaint.color = Color.argb(158, 237, 226, 204)
+            for (i in 0 until 9) {
+                val fx = gridLeft + (i * 0.12f + 0.06f + sin(engine.animTime * 0.9f + i * 1.4f) * 0.06f) * gridW
+                val fy = playTop + tileSize * (0.75f + (i % 3) * 1.15f) + cos(engine.animTime * 1.1f + i) * tileSize * 0.22f
+                canvas.drawCircle(fx, fy, tileSize * (0.58f + (i % 2) * 0.18f), fillPaint)
             }
         }
 

@@ -217,11 +217,11 @@
   const COUNTDOWN_DURATION = 3.3;
 
   const HANDICAPS = {
-    EXTRA_TRIO: { id: 'EXTRA_TRIO', label: '+1 TRIO', battleLabel: '+1 REIHE', short: '3 Gerichte mehr', battleShort: '1 Reihe höher' },
-    LATE_START: { id: 'LATE_START', label: 'START +0,8 s', battleLabel: 'START +0,8 s', short: '0,8 s später los', battleShort: '0,8 s später los' },
-    LONGER_STUN: { id: 'LONGER_STUN', label: 'FEHLER 1,25 s', battleLabel: 'FEHLER 1,25 s', short: 'Längerer Fehler-Stun', battleShort: 'Längerer Fehler-Stun' },
-    PENALTY_HEADSTART: { id: 'PENALTY_HEADSTART', label: 'STRAFE 45 %', battleLabel: 'STRAFE 45 %', short: 'Straf-Balken gefüllt', battleShort: 'Straf-Balken gefüllt' },
-    STEAM_FOG: { id: 'STEAM_FOG', label: 'DAMPF-NEBEL', battleLabel: 'DAMPF-NEBEL', short: 'Leicht vernebelte Sicht', battleShort: 'Leicht vernebelte Sicht' }
+    EXTRA_TRIO: { id: 'EXTRA_TRIO', label: '+2 TRIOS', battleLabel: '+2 REIHEN', short: '6 Gerichte mehr', battleShort: '2 Reihen höher' },
+    LATE_START: { id: 'LATE_START', label: 'START +1,8 s', battleLabel: 'START +1,8 s', short: '1,8 s später los', battleShort: '1,8 s später los' },
+    LONGER_STUN: { id: 'LONGER_STUN', label: 'FEHLER 2,0 s', battleLabel: 'FEHLER 2,0 s', short: 'Langer Fehler-Stun', battleShort: 'Langer Fehler-Stun' },
+    PENALTY_HEADSTART: { id: 'PENALTY_HEADSTART', label: 'STRAFE 75 %', battleLabel: 'STRAFE 75 %', short: 'Straf-Balken fast voll', battleShort: 'Straf-Balken fast voll' },
+    STEAM_FOG: { id: 'STEAM_FOG', label: 'DAMPF-NEBEL', battleLabel: 'DAMPF-NEBEL', short: 'Dichter Dampf-Nebel', battleShort: 'Dichter Dampf-Nebel' }
   };
 
   function pickRandomHandicap(mode) {
@@ -329,10 +329,12 @@
       let cols = initialCols.map(c => c.slice());
       if (h && h.id === 'EXTRA_TRIO') {
         if (mode === 'RACE') {
-          cols = generateSolvableBoard(currentSeed, currentTrioCount + 1, currentMaxH + 1, currentVariety).map(c => c.slice());
+          cols = generateSolvableBoard(currentSeed, currentTrioCount + 2, currentMaxH + 2, currentVariety).map(c => c.slice());
         } else if (mode === 'BATTLE') {
-          for (let c = 0; c < COLUMNS; c++) {
-            cols[c].unshift(Math.floor(Math.random() * DISHES.length));
+          for (let r = 0; r < 2; r++) {
+            for (let c = 0; c < COLUMNS; c++) {
+              cols[c].unshift(Math.floor(Math.random() * DISHES.length));
+            }
           }
         }
       }
@@ -342,11 +344,11 @@
         cursor: 2,
         held: [],
         handicap: h,
-        stun: (h && h.id === 'LATE_START') ? 0.8 : 0,
+        stun: (h && h.id === 'LATE_START') ? 1.8 : 0,
         shake: 0,
         flash: 0,
         flashColor: C.ochre,
-        penalty: (h && h.id === 'PENALTY_HEADSTART' && mode === 'BATTLE') ? 0.45 : 0,
+        penalty: (h && h.id === 'PENALTY_HEADSTART' && mode === 'BATTLE') ? 0.75 : 0,
         pushOffset: 0,
         score: 0,
         combo: 0,
@@ -374,7 +376,7 @@
     if (!board || board.eliminated || board.finished) return;
     const isExtraTrioRace = currentMode().id === 'RACE' && board.handicap && board.handicap.id === 'EXTRA_TRIO';
     board.cols = isExtraTrioRace
-      ? generateSolvableBoard(currentSeed, currentTrioCount + 1, currentMaxH + 1, currentVariety)
+      ? generateSolvableBoard(currentSeed, currentTrioCount + 2, currentMaxH + 2, currentVariety)
       : generateSolvableBoard(currentSeed, currentTrioCount, currentMaxH, currentVariety);
     board.held = [];
     board.cursor = 2;
@@ -453,7 +455,7 @@
       board.held = [];
       board.combo = 0;
       board.comboTimer = 0;
-      board.stun = (board.handicap && board.handicap.id === 'LONGER_STUN') ? 1.25 : STUN_DURATION;
+      board.stun = (board.handicap && board.handicap.id === 'LONGER_STUN') ? 2.0 : STUN_DURATION;
       board.shake = SHAKE_DURATION;
       board.flash = 0.34;
       board.flashColor = C.terracotta;
@@ -1258,15 +1260,15 @@
         const list = b.cols[c];
         if (list.length <= 1) continue;
         const fogH = (list.length - 1) * tileSize;
-        ctx.fillStyle = 'rgba(237,226,204,0.46)';
+        ctx.fillStyle = 'rgba(237,226,204,0.78)';
         ctx.fillRect(gridLeft + c * tileSize + 2, playTop + pushPx, tileSize - 4, fogH);
       }
-      ctx.fillStyle = 'rgba(237,226,204,0.34)';
-      for (let i = 0; i < 6; i++) {
-        const fx = gridLeft + ((i * 0.19 + 0.08 + Math.sin(animTime * 0.9 + i * 1.4) * 0.06) * gridW);
-        const fy = playTop + tileSize * (0.9 + (i % 3) * 1.15) + Math.cos(animTime * 1.1 + i) * tileSize * 0.18;
+      ctx.fillStyle = 'rgba(237,226,204,0.62)';
+      for (let i = 0; i < 9; i++) {
+        const fx = gridLeft + ((i * 0.12 + 0.06 + Math.sin(animTime * 0.9 + i * 1.4) * 0.06) * gridW);
+        const fy = playTop + tileSize * (0.75 + (i % 3) * 1.15) + Math.cos(animTime * 1.1 + i) * tileSize * 0.22;
         ctx.beginPath();
-        ctx.arc(fx, fy, tileSize * (0.48 + (i % 2) * 0.14), 0, Math.PI * 2);
+        ctx.arc(fx, fy, tileSize * (0.58 + (i % 2) * 0.18), 0, Math.PI * 2);
         ctx.fill();
       }
       ctx.restore();

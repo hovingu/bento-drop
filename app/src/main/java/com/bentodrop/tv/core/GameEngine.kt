@@ -312,8 +312,8 @@ class GameEngine(
             val boardCols = if (h == WinnerHandicap.EXTRA_TRIO && selectedMode == GameMode.RACE) {
                 BoardGenerator.generateSolvableBoard(
                     seed = currentBoardSeed,
-                    trioCount = currentTrioCount + 1,
-                    maxColHeight = currentMaxColHeight + 1,
+                    trioCount = currentTrioCount + 2,
+                    maxColHeight = currentMaxColHeight + 2,
                     dishVariety = currentDishVariety
                 )
             } else {
@@ -323,13 +323,15 @@ class GameEngine(
             board.reset(boardCols)
             board.handicap = h
             if (h == WinnerHandicap.EXTRA_TRIO && selectedMode == GameMode.BATTLE) {
-                board.pushTopRow(BoardGenerator.generateBattleRow(rng, dishVariety = 5))
+                repeat(2) {
+                    board.pushTopRow(BoardGenerator.generateBattleRow(rng, dishVariety = 5))
+                }
             }
             if (h == WinnerHandicap.LATE_START) {
-                board.stunTimer = 0.8f
+                board.stunTimer = 1.8f
             }
             if (h == WinnerHandicap.PENALTY_HEADSTART && selectedMode == GameMode.BATTLE) {
-                board.penaltyProgress = 0.45f
+                board.penaltyProgress = 0.75f
             }
             activeBoards.add(board)
         }
@@ -355,8 +357,8 @@ class GameEngine(
         val extraTrio = selectedMode == GameMode.RACE && keptHandicap == WinnerHandicap.EXTRA_TRIO
         val regenerated = BoardGenerator.generateSolvableBoard(
             seed = currentBoardSeed,
-            trioCount = if (extraTrio) currentTrioCount + 1 else currentTrioCount,
-            maxColHeight = if (extraTrio) currentMaxColHeight + 1 else currentMaxColHeight,
+            trioCount = if (extraTrio) currentTrioCount + 2 else currentTrioCount,
+            maxColHeight = if (extraTrio) currentMaxColHeight + 2 else currentMaxColHeight,
             dishVariety = currentDishVariety
         )
         board.reset(regenerated)
@@ -544,7 +546,7 @@ class GameEngine(
             board.mistakes++
             board.comboCount = 0
             board.comboTimer = 0f
-            board.stunTimer = if (board.handicap == WinnerHandicap.LONGER_STUN) 1.25f else PlayerBoard.STUN_DURATION
+            board.stunTimer = if (board.handicap == WinnerHandicap.LONGER_STUN) 2.0f else PlayerBoard.STUN_DURATION
             board.shakeTimer = PlayerBoard.SHAKE_DURATION
             board.flashTimer = 0.35f
             board.flashColor = Color.parseColor("#D32F2F")
