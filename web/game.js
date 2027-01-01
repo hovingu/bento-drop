@@ -301,6 +301,226 @@
     return true;
   }
 
+  function countDishes(cols, held = []) {
+    const counts = new Array(DISHES.length).fill(0);
+    for (let c = 0; c < cols.length; c++) {
+      const col = cols[c];
+      for (let r = 0; r < col.length; r++) counts[col[r]]++;
+    }
+    for (let i = 0; i < held.length; i++) counts[held[i].dish]++;
+    return counts;
+  }
+
+  function shuffleArray(arr) {
+    for (let i = arr.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [arr[i], arr[j]] = [arr[j], arr[i]];
+    }
+    return arr;
+  }
+
+  function generateSolvableBattleRow(cols, held = []) {
+    const counts = countDishes(cols, held);
+    const exposed = new Array(DISHES.length).fill(0);
+    for (let c = 0; c < COLUMNS; c++) {
+      if (cols[c].length) exposed[cols[c][cols[c].length - 1]]++;
+    }
+    if (held.length > 0) exposed[held[0].dish] += held.length;
+
+    const needed = [];
+    for (let d = 0; d < DISHES.length; d++) {
+      const rem = counts[d] % 3;
+      if (rem !== 0) needed.push({ dish: d, miss: 3 - rem, exp: exposed[d] });
+    }
+    // Complete dishes that are already exposed/held first
+    needed.sort((a, b) => b.exp - a.exp || a.miss - b.miss);
+
+    const tiles = [];
+    for (const item of needed) {
+      for (let k = 0; k < item.miss && tiles.length < COLUMNS; k++) {
+        tiles.push(item.dish);
+      }
+      if (tiles.length >= COLUMNS) break;
+    }
+
+    // Fill remaining slots with complete trios where possible
+    while (tiles.length < COLUMNS) {
+      const rem = COLUMNS - tiles.length;
+      const dish = Math.floor(Math.random() * DISHES.length);
+      const take = rem >= 3 ? 3 : rem;
+      for (let k = 0; k < take; k++) tiles.push(dish);
+    }
+
+    // Assign tiles to columns: empty columns prefer matching exposed/held dishes
+    // so new tiles arriving into empty lanes immediately enable valid trios.
+    const row = new Array(COLUMNS).fill(-1);
+    const emptyCols = [];
+    const filledCols = [];
+    for (let c = 0; c < COLUMNS; c++) {
+      if (cols[c].length === 0) emptyCols.push(c);
+      else filledCols.push(c);
+    }
+    shuffleArray(emptyCols);
+    shuffleArray(filledCols);
+
+    const pool = tiles.slice();
+    // Score pool items for empty columns: prioritize held dish, then exposed count, then copies in pool
+    const poolCount = {};
+    for (const d of pool) poolCount[d] = (poolCount[d] || 0) + 1;
+    const heldDish = held.length ? held[0].dish : -1;
+    pool.sort((a, b) => {
+      const sa = (a === heldDish ? 100 : 0) + exposed[a] * 10 + (poolCount[a] || 0);
+      const sb = (b === heldDish ? 100 : 0) + exposed[b] * 10 + (poolCount[b] || 0);
+      return sb - sa;
+    });
+
+    for (const c of emptyCols) {
+      row[c] = pool.shift();
+    }
+    shuffleArray(pool);
+    for (const c of filledCols) {
+      row[c] = pool.shift();
+    }
+    return row;
+  }
+
+  function repairBattleDeadlock(board) {
+    if (!board || board.eliminated) return;
+    const total = board.cols.reduce((s, c) => s + c.length, 0) + board.held.length;
+    if (total < 3 || !isDeadlocked(board)) return;
+
+    const held = board.held;
+    const cols = board.cols;
+    const counts = countDishes(cols, held);
+
+    // Choose target dish: held dish if player is mid-grab, else most frequent bottom-exposed dish
+    let target = -1;
+    let needed = 3;
+    if (held.length > 0) {
+      target = held[0].dish;
+      needed = 3 - held.length;
+    } else {
+      const exposed = new Array(DISHES.length).fill(0);
+      for (let c = 0; c < COLUMNS; c++) {
+        if (cols[c].length) exposed[cols[c][cols[c].length - 1]]++;
+      }
+      let bestScore = -1;
+      for (let d = 0; d < DISHES.length; d++) {
+        if (exposed[d] === 0) continue;
+        const score = exposed[d] * 100 + counts[d];
+        if (score > bestScore) { bestScore = score; target = d; }
+      }
+      if (target < 0) target = 0;
+    }
+
+    // Count how many target tiles are currently at the bottom of columns
+    let haveBottom = 0;
+    for (let c = 0; c < COLUMNS; c++) {
+      if (cols[c].length && cols[c][cols[c].length - 1] === target) haveBottom++;
+    }
+
+    const candidates = [];
+    for (let c = 0; c < COLUMNS; c++) {
+      if (cols[c].length && cols[c][cols[c].length - 1] !== target) candidates.push(c);
+    }
+
+    // First try swapping deeper target tiles down to exposed bottom positions (preserves counts!)
+    while (haveBottom < needed && candidates.length > 0) {
+      let swapped = false;
+      for (let i = 0; i < candidates.length; i++) {
+        const destCol = candidates[i];
+        const destIdx = cols[destCol].length - 1;
+        // Find a target tile hidden deeper in any column (not already at bottom)
+        let srcCol = -1, srcIdx = -1;
+        for (let c = 0; c < COLUMNS; c++) {
+          const cl = cols[c];
+          for (let r = cl.length - 2; r >= 0; r--) {
+            if (cl[r] === target) { srcCol = c; srcIdx = r; break; }
+          }
+          if (srcCol >= 0) break;
+        }
+        if (srcCol >= 0) {
+          const tmp = cols[destCol][destIdx];
+          cols[destCol][destIdx] = cols[srcCol][srcIdx];
+          cols[srcCol][srcIdx] = tmp;
+          candidates.splice(i, 1);
+          haveBottom++;
+          swapped = true;
+          break;
+        }
+      }
+      if (!swapped) break;
+    }
+
+    // If still short (e.g. fewer than 3 copies of target exist on the whole board),
+    // convert the most excess non-target bottom tile so counts stay solvable.
+    while (haveBottom < needed && candidates.length > 0) {
+      candidates.sort((a, b) => {
+        const da = cols[a][cols[a].length - 1];
+        const db = cols[b][cols[b].length - 1];
+        const ma = counts[da] % 3 !== 0 ? 1 : 0;
+        const mb = counts[db] % 3 !== 0 ? 1 : 0;
+        if (ma !== mb) return mb - ma;
+        return counts[db] - counts[da];
+      });
+      const col = candidates.shift();
+      const idx = cols[col].length - 1;
+      const oldDish = cols[col][idx];
+      cols[col][idx] = target;
+      counts[oldDish]--;
+      counts[target]++;
+      haveBottom++;
+    }
+
+    // Fallback when fewer than `needed` non-empty columns exist (1-2 tall stacks left):
+    // swap or convert tiles right above the bottom `target` run so a stackable trio is formed.
+    if (haveBottom < needed && isDeadlocked(board)) {
+      let avail = 0;
+      for (let c = 0; c < COLUMNS; c++) {
+        const cl = cols[c];
+        for (let r = cl.length - 1; r >= 0 && cl[r] === target; r--) avail++;
+      }
+
+      // First try swapping deeper `target` tiles into the immediate next slot above a bottom run
+      while (avail < needed) {
+        let dest = null;
+        for (let c = 0; c < COLUMNS; c++) {
+          const cl = cols[c];
+          let r = cl.length - 1;
+          while (r >= 0 && cl[r] === target) r--;
+          if (r >= 0 && (!dest || cl.length > cols[dest.c].length)) dest = { c, r };
+        }
+        if (!dest) break;
+        // Look for a deeper target tile that isn't already counted in `avail`
+        let src = null;
+        for (let c = 0; c < COLUMNS; c++) {
+          const cl = cols[c];
+          let r = cl.length - 1;
+          while (r >= 0 && cl[r] === target) r--;
+          for (let k = r - 1; k >= 0; k--) {
+            if (cl[k] === target) { src = { c, r: k }; break; }
+          }
+          if (src) break;
+        }
+        if (src) {
+          const tmp = cols[dest.c][dest.r];
+          cols[dest.c][dest.r] = cols[src.c][src.r];
+          cols[src.c][src.r] = tmp;
+        } else {
+          const oldDish = cols[dest.c][dest.r];
+          cols[dest.c][dest.r] = target;
+          counts[oldDish]--;
+          counts[target]++;
+        }
+        avail = 0;
+        for (let c = 0; c < COLUMNS; c++) {
+          const cl = cols[c];
+          for (let r = cl.length - 1; r >= 0 && cl[r] === target; r--) avail++;
+        }
+      }
+    }
+  }
+
   // --- Game State ---
   let phase = 'TITLE'; // TITLE, LOBBY, COUNTDOWN, PLAYING, PAUSED, ROUND_OVER, MATCH_OVER
   let prevPhase = 'PLAYING';
@@ -536,10 +756,12 @@
         } else if (mode === 'BATTLE') {
           const rows = handicapExtraRows(streak);
           for (let r = 0; r < rows; r++) {
+            const nextRow = generateSolvableBattleRow(cols, []);
             for (let c = 0; c < COLUMNS; c++) {
-              cols[c].unshift(Math.floor(Math.random() * DISHES.length));
+              cols[c].unshift(nextRow[c]);
             }
           }
+          repairBattleDeadlock({ cols, held: [], eliminated: false });
         }
       }
       return {
@@ -851,6 +1073,8 @@
         sfx.trio(board.combo);
 
         if (mode === 'BATTLE') {
+          repairBattleDeadlock(board);
+          board.deadlocked = false;
           activeBoards.forEach(o => {
             if (o === board || o.eliminated) return;
             o.penalty += 0.34 + (board.combo - 1) * 0.14;
@@ -910,8 +1134,9 @@
   function pushBattleRow(board, isPenalty) {
     if (board.eliminated) return;
     board.held.forEach(h => h.row += 1);
+    const nextRow = generateSolvableBattleRow(board.cols, board.held);
     for (let c = 0; c < COLUMNS; c++) {
-      board.cols[c].unshift(Math.floor(Math.random() * DISHES.length));
+      board.cols[c].unshift(nextRow[c]);
     }
     if (isPenalty) {
       board.shake = 0.3;
@@ -929,6 +1154,9 @@
       if (activeBoards.length >= 2 && alive.length <= 1) {
         triggerRoundWin((alive[0] || activeBoards[0]).slot);
       }
+    } else {
+      repairBattleDeadlock(board);
+      board.deadlocked = false;
     }
   }
 
