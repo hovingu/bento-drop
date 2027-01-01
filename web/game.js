@@ -417,7 +417,9 @@
         botDeadlockTimer: 0,
         particles: [],
         texts: [],
-        shots: []
+        shots: [],
+        charMood: 'idle',
+        charMoodTimer: 0
       };
     });
 
@@ -447,6 +449,8 @@
     board.frozenTimer = 0;
     board.deadlocked = false;
     board.botDeadlockTimer = 0;
+    board.charMood = 'idle';
+    board.charMoodTimer = 0;
     board.texts.push({ x: 0.5, y: 0.45, vy: -0.14, text: 'NEUSTART!', color: C.beige, life: 0.8, maxLife: 0.8 });
     sfx.ui();
   }
@@ -572,12 +576,16 @@
       board.held.push({ col, row, dish });
       board.shots.push({ col, dish, fromY: 0.96, toY: ny, p: 0 });
       if (board.held.length < 3) {
+        board.charMood = 'pick';
+        board.charMoodTimer = 0.24;
         if (board.slot.kind === 'HUMAN') sfx.chain(board.held.length);
         spawnSparks(board, nx, ny, DISHES[dish].border, 5, false);
       } else {
         board.held = [];
         board.combo = board.comboTimer > 0 ? board.combo + 1 : 1;
         board.comboTimer = 3.2;
+        board.charMood = 'happy';
+        board.charMoodTimer = 0.72;
         const pts = 300 * board.combo;
         board.score += pts;
         board.flash = 0.24;
@@ -615,6 +623,8 @@
       board.combo = 0;
       board.comboTimer = 0;
       board.stun = (board.handicap && board.handicap.id === 'LONGER_STUN') ? handicapStun(board.handicapStreak) : STUN_DURATION;
+      board.charMood = 'hurt';
+      board.charMoodTimer = Math.max(0.55, board.stun);
       board.shake = SHAKE_DURATION;
       board.flash = 0.34;
       board.flashColor = C.terracotta;
@@ -1026,6 +1036,77 @@
     roundRect(x, y, w, h, r); ctx.stroke();
   }
 
+  function drawAnimatedAvatar(b, x, y, size) {
+    const phaseOff = b.slot.index * 1.7;
+    const cx = x + size / 2;
+    const cy = y + size / 2;
+    let ox = 0, oy = 0, rot = 0, sx = 1, sy = 1;
+    let ringColor = null;
+    let ringAlpha = 0;
+
+    if (b.eliminated) {
+      oy = size * 0.04;
+      rot = -0.06;
+    } else if (b.finished) {
+      const hop = Math.abs(Math.sin(animTime * 6.5 + phaseOff));
+      oy = -hop * size * 0.14;
+      rot = Math.sin(animTime * 6.5 + phaseOff) * 0.09;
+      sx = 1 + (0.5 - hop) * 0.06;
+      sy = 1 + (hop - 0.5) * 0.07;
+      ringColor = C.highlightGold;
+      ringAlpha = 0.55 + 0.35 * hop;
+    } else if (b.stun > 0 || (b.charMood === 'hurt' && b.charMoodTimer > 0)) {
+      const t = b.stun > 0 ? Math.min(1, b.stun / 0.25) : Math.min(1, b.charMoodTimer / 0.25);
+      ox = Math.sin(animTime * 58 + phaseOff) * size * 0.055 * t;
+      oy = size * 0.025 * t;
+      rot = Math.sin(animTime * 42 + phaseOff) * 0.075 * t;
+      sx = 1 + 0.045 * t;
+      sy = 1 - 0.055 * t;
+    } else if (b.charMood === 'happy' && b.charMoodTimer > 0) {
+      const p = b.charMoodTimer / 0.72;
+      const bounce = Math.abs(Math.sin((1 - p) * Math.PI * 2.5));
+      const boost = Math.min(1.5, 1 + (b.combo - 1) * 0.22);
+      oy = -bounce * size * 0.13 * p * boost;
+      rot = Math.sin(animTime * 18 + phaseOff) * 0.09 * p;
+      sx = 1 - bounce * 0.05 * p + 0.04 * p;
+      sy = 1 + bounce * 0.07 * p + 0.04 * p;
+      ringColor = b.combo > 1 ? C.highlightGold : C.ochre;
+      ringAlpha = 0.65 * p;
+    } else if (b.charMood === 'pick' && b.charMoodTimer > 0) {
+      const p = b.charMoodTimer / 0.24;
+      const hop = Math.sin(p * Math.PI);
+      oy = -hop * size * 0.08;
+      sx = 1 + hop * 0.04;
+      sy = 1 + hop * 0.05;
+      rot = (b.held.length % 2 === 1 ? 1 : -1) * hop * 0.055;
+    } else {
+      // Dezentes Atmen & leichtes Wippen im Spiel
+      const breath = Math.sin(animTime * 2.8 + phaseOff);
+      oy = breath * size * 0.032;
+      rot = Math.sin(animTime * 1.6 + phaseOff) * 0.032;
+      sx = 1 + breath * 0.018;
+      sy = 1 - breath * 0.018;
+    }
+
+    ctx.save();
+    ctx.translate(cx + ox, cy + oy);
+    ctx.rotate(rot);
+    ctx.scale(sx, sy);
+
+    if (ringColor && ringAlpha > 0.02) {
+      ctx.save();
+      ctx.globalAlpha = ringAlpha;
+      ctx.strokeStyle = ringColor;
+      ctx.lineWidth = Math.max(2.5, size * 0.085);
+      roundRect(-size / 2 - 2, -size / 2 - 2, size + 4, size + 4, 10);
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    drawPortrait(b.slot.charIdx, -size / 2, -size / 2, size, size, 8, true, b.eliminated);
+    ctx.restore();
+  }
+
   function drawDishTile(dishId, x, y, size, opts = {}) {
     const d = DISHES[dishId];
     const pad = size * 0.05;
@@ -1377,7 +1458,7 @@
     ctx.strokeStyle = C.ink; ctx.lineWidth = 2; ctx.stroke();
 
     const avSize = Math.max(26, hdrH - 18);
-    drawPortrait(b.slot.charIdx, rx + 12, ry + 10, avSize, avSize, 8, true, b.eliminated);
+    drawAnimatedAvatar(b, rx + 12, ry + 10, avSize);
 
     ctx.textAlign = 'left'; ctx.fillStyle = C.beige;
     ctx.font = `bold ${Math.max(11, Math.min(20, hdrH * 0.27))}px sans-serif`;
@@ -1671,6 +1752,7 @@
         if (b.stun > 0) b.stun = Math.max(0, b.stun - dt);
         if (b.shake > 0) b.shake = Math.max(0, b.shake - dt);
         if (b.flash > 0) b.flash = Math.max(0, b.flash - dt);
+        if (b.charMoodTimer > 0) { b.charMoodTimer = Math.max(0, b.charMoodTimer - dt); if (b.charMoodTimer === 0) b.charMood = 'idle'; }
         b.shots = b.shots.filter(s => { s.p += dt / 0.14; return s.p < 1; });
         b.particles = b.particles.filter(p => { p.life -= dt; p.x += p.vx * dt; p.y += p.vy * dt; p.vy += (p.steam ? -0.14 : 0.65) * dt; return p.life > 0; });
         b.texts = b.texts.filter(t => { t.life -= dt; t.y += t.vy * dt; return t.life > 0; });
@@ -1697,6 +1779,7 @@
         if (b.frozenTimer > 0) { b.frozenTimer = Math.max(0, b.frozenTimer - dt); if (b.frozenTimer <= 0) b.frozenCol = -1; }
         if (b.shake > 0) b.shake = Math.max(0, b.shake - dt);
         if (b.flash > 0) b.flash = Math.max(0, b.flash - dt);
+        if (b.charMoodTimer > 0) { b.charMoodTimer = Math.max(0, b.charMoodTimer - dt); if (b.charMoodTimer === 0) b.charMood = 'idle'; }
         if (b.comboTimer > 0) { b.comboTimer -= dt; if (b.comboTimer <= 0) b.combo = 0; }
         b.shots = b.shots.filter(s => { s.p += dt / 0.14; return s.p < 1; });
         b.particles = b.particles.filter(p => { p.life -= dt; p.x += p.vx * dt; p.y += p.vy * dt; p.vy += (p.steam ? -0.14 : 0.65) * dt; return p.life > 0; });
