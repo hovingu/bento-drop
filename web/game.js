@@ -48,6 +48,72 @@
     { id: 'hung', name: 'Maki-Angler', src: 'assets/char_hung.jpg', accent: '#4D7EA8' }
   ];
 
+  const CHARACTER_QUIPS = {
+    jannik: {
+      trio: ['Passt noch rein!', 'Sauber gestapelt!', 'Bento-Logistik!'],
+      error: ['Ich trag hier alles allein!', 'Ups, falscher Sack!'],
+      sabotage: ['Nicht in meinen Rucksack!', 'Wer war das?!'],
+      deadlock: ['Rucksack voll. Nix geht mehr.'],
+      win: ['Alles geliefert!']
+    },
+    lanvy: {
+      trio: ['Meins! Weggesnackt!', 'Heimlich & schnell!', 'Gratis-Snack!'],
+      error: ['Das war Ablenkung!', 'Erwischt! Mist!'],
+      sabotage: ['Hey, MEINE Snacks!', 'Unfairer Zoll!'],
+      deadlock: ['Keine Snacks mehr übrig...'],
+      win: ['Beute gesichert!']
+    },
+    mi: {
+      trio: ['Zack! Flitz-Trio!', 'Zu schnell für euch!', 'Bäm, Onigiri!'],
+      error: ['Zu schnell geklickt!', 'Autsch, verbremst!'],
+      sabotage: ['Achtung, Kurve!', 'Bremst mich nicht!'],
+      deadlock: ['Vollgas in die Wand!'],
+      win: ['Erster am Buffet!']
+    },
+    tram: {
+      trio: ['Mehr Lauch = mehr Kraft!', 'Kräuter-Combo!', 'Natur pur!'],
+      error: ['Zu wenig Lauch!', 'Mein Lauch-Orakel irrt!'],
+      sabotage: ['Verflucht mein Lauch!', 'Pfoten weg vom Kraut!'],
+      deadlock: ['Der Lauch schweigt.'],
+      win: ['Heilige Lauch-Power!']
+    },
+    vi: {
+      trio: ['Volle Kelle!', 'Ahoi, Trio!', 'Kurs auf Sieg!'],
+      error: ['Kelle verrutscht!', 'Mann über Bord!'],
+      sabotage: ['Meuterei an Bord!', 'Welle von steuerbord!'],
+      deadlock: ['Auf Grund gelaufen!'],
+      win: ['Käpt’n auf Kurs!']
+    },
+    viet: {
+      trio: ['Geheimrezept!', 'Perfekt gewürzt!', 'Umami-Boom!'],
+      error: ['Da fehlt Maggi!', 'Versalzen!'],
+      sabotage: ['Hey, meine Soße!', 'Wer hat umgerührt?!'],
+      deadlock: ['Soße leer.'],
+      win: ['Sterne-Küche!']
+    },
+    chi: {
+      trio: ['Frisch aufgebrüht!', 'Perlen-Treffer!', 'Tea-Time!'],
+      error: ['Tee verschüttet!', 'Zu heiß! Autsch!'],
+      sabotage: ['Eiskalt abserviert!', 'Nicht mein Matcha!'],
+      deadlock: ['Beutel alle.'],
+      win: ['Servierfertig!']
+    },
+    don: {
+      trio: ['Passt auf den Millimeter!', 'Sauber gezimmert!', 'Bento sitzt!'],
+      error: ['Versägt!', 'Schief genagelt!'],
+      sabotage: ['Mein Meisterstück!', 'Vorsicht, Lack!'],
+      deadlock: ['Brett vor dem Kopf.'],
+      win: ['Handwerk gewinnt!']
+    },
+    hung: {
+      trio: ['Dickes Maki im Netz!', 'Petri Heil!', 'Angebissen!'],
+      error: ['Abriss! Mist!', 'Nur ein Schuh...'],
+      sabotage: ['Wer schüttelt am Boot?!', 'Leine verheddert!'],
+      deadlock: ['Heute beißt nichts.'],
+      win: ['Fang des Tages!']
+    }
+  };
+
   const PLAYER_COLORS = ['#C96F53', '#6A92A8', '#7DA081', '#9B80A4'];
   const MODES = [
     { id: 'RACE', title: 'RENNEN', subtitle: 'Gleiches Board · Wer räumt zuerst ab?', minPlayers: 1 },
@@ -61,7 +127,12 @@
     { id: 'SOY_SPLASH', label: 'SOJA', color: '#5D4037', duration: 6.0 },
     { id: 'COLUMN_SHAKER', label: 'MIXER', color: '#00897B', duration: 0 },
     { id: 'TRIO_THIEF', label: 'KLAU', color: '#EF6C00', duration: 0 },
-    { id: 'ICE_COLUMN', label: 'EIS', color: '#0288D1', duration: 4.5 }
+    { id: 'ICE_COLUMN', label: 'EIS', color: '#0288D1', duration: 4.5 },
+    { id: 'LUCKY_CAT', label: 'KATZE', color: '#E91E63', duration: 0 },
+    { id: 'MIRROR_FLIP', label: 'SPIEGEL', color: '#3F51B5', duration: 5.0 },
+    { id: 'MYSTERY_LID', label: 'DECKEL', color: '#607D8B', duration: 5.5 },
+    { id: 'BOBA_SPLASH', label: 'BOBA', color: '#6D4C41', duration: 6.0 },
+    { id: 'SLIPPERY_CHOPSTICKS', label: 'GLITSCH', color: '#00ACC1', duration: 6.0 }
   ];
 
   const COLUMNS = 5;
@@ -112,6 +183,23 @@
     osc.start(now);
     osc.stop(now + dur + 0.02);
   }
+  function playSlide(fStart, fEnd, dur, type = 'sine', vol = 0.1, delay = 0) {
+    const ac = unlockAudio();
+    if (!ac) return;
+    const now = ac.currentTime + delay;
+    const osc = ac.createOscillator();
+    const gain = ac.createGain();
+    osc.type = type;
+    osc.frequency.setValueAtTime(fStart, now);
+    osc.frequency.exponentialRampToValueAtTime(Math.max(40, fEnd), now + dur);
+    gain.gain.setValueAtTime(0.0001, now);
+    gain.gain.exponentialRampToValueAtTime(vol, now + 0.01);
+    gain.gain.exponentialRampToValueAtTime(0.0001, now + dur);
+    osc.connect(gain);
+    gain.connect(ac.destination);
+    osc.start(now);
+    osc.stop(now + dur + 0.02);
+  }
   const sfx = {
     move: () => playTone(760, 0.045, 'triangle', 0.045),
     ui: () => playTone(587.33, 0.06, 'triangle', 0.07),
@@ -123,6 +211,9 @@
     },
     error: () => { playTone(110, 0.48, 'sawtooth', 0.09); playTone(164, 0.44, 'sine', 0.08); },
     penalty: () => playTone(92.5, 0.24, 'triangle', 0.13),
+    cat: () => { playSlide(620, 980, 0.14, 'triangle', 0.1, 0); playSlide(980, 540, 0.2, 'triangle', 0.09, 0.14); },
+    boing: () => { playSlide(210, 540, 0.11, 'sine', 0.12, 0); playSlide(540, 260, 0.16, 'sine', 0.09, 0.11); },
+    pop: () => playSlide(320, 740, 0.07, 'sine', 0.07, 0),
     countdown: (go) => go
       ? [440, 587.33, 880].forEach((f, i) => playTone(f, 0.28, 'triangle', 0.1, i * 0.025))
       : playTone(220, 0.14, 'triangle', 0.09),
@@ -298,6 +389,19 @@
   const pauseItems = ['Fortsetzen', 'Runde neu starten', 'Zurück zur Lobby'];
   let animTime = 0;
 
+  function emptyStats() {
+    return {
+      mistakes: 0,
+      maxErrorStreak: 0,
+      trios: 0,
+      maxCombo: 0,
+      boostersSent: 0,
+      boostersHit: 0,
+      deadlocks: 0,
+      slips: 0
+    };
+  }
+
   const slots = Array.from({ length: 4 }, (_, i) => ({
     index: i,
     label: `P${i + 1}`,
@@ -307,12 +411,62 @@
     deviceId: null, // e.g. 'gp-0' or 'kbd'
     deviceName: '',
     roundWins: 0,
-    handicapLevel: 0
+    handicapLevel: 0,
+    stats: emptyStats()
   }));
 
   let activeBoards = [];
   let lastBoardRects = [];
   let uiHitBoxes = [];
+  let matchAwards = [];
+
+  function triggerQuip(board, kind, duration = 2.0, force = false) {
+    if (!board) return;
+    if (!force && board.quipTimer > 0.35) return;
+    const ch = CHARACTERS[board.slot.charIdx];
+    const pool = (CHARACTER_QUIPS[ch.id] && CHARACTER_QUIPS[ch.id][kind]) || [];
+    if (!pool.length) return;
+    const text = pool[Math.floor(Math.random() * pool.length)];
+    board.quipText = text;
+    board.quipKind = kind;
+    board.quipTimer = duration;
+    board.quipMax = duration;
+  }
+
+  function computeMatchAwards(participants, winnerSlot) {
+    const used = new Set();
+    const out = [];
+    const pick = (predicate, sortFn, title, detailFn) => {
+      const cands = participants.filter(s => !used.has(s.index) && predicate(s));
+      if (!cands.length) return;
+      cands.sort(sortFn);
+      const best = cands[0];
+      used.add(best.index);
+      out.push({ slot: best, title, detail: detailFn(best) });
+    };
+
+    // Peinliche & lustige Auszeichnungen nach echten Stats
+    pick(s => s.stats.mistakes >= 2, (a, b) => b.stats.mistakes - a.stats.mistakes, 'Fehlgriff-König:in', s => `${s.stats.mistakes}× daneben`);
+    pick(s => s.stats.boostersHit >= 1, (a, b) => b.stats.boostersHit - a.stats.boostersHit, 'Soja-Opfer Nr. 1', s => `${s.stats.boostersHit}× sabotiert`);
+    pick(s => s.stats.slips >= 1, (a, b) => b.stats.slips - a.stats.slips, 'Wackel-Stäbchen', s => `${s.stats.slips}× geflutscht`);
+    pick(s => s.stats.deadlocks >= 1, (a, b) => b.stats.deadlocks - a.stats.deadlocks, 'Sackgassen-Navi', s => `${s.stats.deadlocks}× festgefahren`);
+    pick(s => s.stats.boostersSent >= 1, (a, b) => b.stats.boostersSent - a.stats.boostersSent, 'Chaos-Schlingel', s => `${s.stats.boostersSent}× geärgert`);
+    pick(s => s.stats.maxCombo >= 2, (a, b) => b.stats.maxCombo - a.stats.maxCombo, 'Combo-Koch:in', s => `x${s.stats.maxCombo}-Combo`);
+    pick(s => s.stats.mistakes === 0 && s.stats.trios >= 3, (a, b) => b.stats.trios - a.stats.trios, 'Zen-Meister:in', () => '0 Fehler!');
+    pick(s => s.stats.trios >= 1, (a, b) => b.stats.trios - a.stats.trios, 'Stäbchen-Profi', s => `${s.stats.trios} Trios`);
+
+    // Fallback für alle übrigen Spieler
+    participants.forEach(s => {
+      if (used.has(s.index)) return;
+      used.add(s.index);
+      if (s === winnerSlot) {
+        out.push({ slot: s, title: 'Onigiri-Legende', detail: `${s.roundWins} Siege` });
+      } else {
+        out.push({ slot: s, title: 'Dampfplauderer', detail: `${s.roundWins} Siege` });
+      }
+    });
+    return out.sort((a, b) => a.slot.index - b.slot.index);
+  }
 
   function currentMode() { return MODES[modeIdx]; }
   function activeSlotCount() {
@@ -349,7 +503,8 @@
   }
 
   function startNewMatch() {
-    slots.forEach(s => { s.roundWins = 0; s.handicapLevel = 0; });
+    slots.forEach(s => { s.roundWins = 0; s.handicapLevel = 0; s.stats = emptyStats(); });
+    matchAwards = [];
     roundNumber = 1;
     lastWinner = null;
     pendingHandicap = null;
@@ -405,11 +560,21 @@
         soyTimer: 0,
         frozenCol: -1,
         frozenTimer: 0,
+        mirrorTimer: 0,
+        mysteryTimer: 0,
+        bobaTimer: 0,
+        bobaBlobs: [],
+        slipTimer: 0,
+        slipCharges: 0,
+        catPawTimer: 0,
+        catPawMax: 0.75,
+        catPawCols: [0, 1],
         botBoosterDelay: 0,
         pushOffset: 0,
         score: 0,
         combo: 0,
         comboTimer: 0,
+        errorStreak: 0,
         eliminated: false,
         finished: false,
         deadlocked: false,
@@ -419,7 +584,11 @@
         texts: [],
         shots: [],
         charMood: 'idle',
-        charMoodTimer: 0
+        charMoodTimer: 0,
+        quipText: '',
+        quipKind: '',
+        quipTimer: 0,
+        quipMax: 2.0
       };
     });
 
@@ -443,14 +612,23 @@
     board.shake = 0;
     board.combo = 0;
     board.comboTimer = 0;
+    board.errorStreak = 0;
     board.invertTimer = 0;
     board.soyTimer = 0;
     board.frozenCol = -1;
     board.frozenTimer = 0;
+    board.mirrorTimer = 0;
+    board.mysteryTimer = 0;
+    board.bobaTimer = 0;
+    board.bobaBlobs = [];
+    board.slipTimer = 0;
+    board.slipCharges = 0;
+    board.catPawTimer = 0;
     board.deadlocked = false;
     board.botDeadlockTimer = 0;
     board.charMood = 'idle';
     board.charMoodTimer = 0;
+    board.quipTimer = 0;
     board.texts.push({ x: 0.5, y: 0.45, vy: -0.14, text: 'NEUSTART!', color: C.beige, life: 0.8, maxLife: 0.8 });
     sfx.ui();
   }
@@ -497,11 +675,16 @@
     sender.botBoosterDelay = 0;
     sender.flash = 0.2;
     sender.flashColor = booster.color;
+    sender.slot.stats.boostersSent += 1;
+    target.slot.stats.boostersHit += 1;
     sender.texts.push({ x: 0.5, y: 0.36, vy: -0.18, text: `${booster.label} → ${CHARACTERS[target.slot.charIdx].name}`, color: C.highlightGold, life: 1.0, maxLife: 1.0 });
 
     target.shake = 0.38;
     target.flash = 0.32;
     target.flashColor = booster.color;
+    target.charMood = 'hurt';
+    target.charMoodTimer = Math.max(target.charMoodTimer, 0.7);
+    triggerQuip(target, 'sabotage', 2.0, true);
     sfx.penalty();
 
     if (booster.id === 'SAKE_SPIN') {
@@ -540,12 +723,67 @@
         target.frozenTimer = booster.duration;
       }
       target.texts.push({ x: 0.5, y: 0.42, vy: -0.10, text: 'SPALTE EINGEFROREN!', color: '#B3E5FC', life: 1.2, maxLife: 1.2 });
+    } else if (booster.id === 'LUCKY_CAT') {
+      const nonEmpty = [];
+      for (let c = 0; c < COLUMNS; c++) if (target.cols[c].length) nonEmpty.push(c);
+      let cA = 0, cB = 1;
+      if (nonEmpty.length >= 2) {
+        const i = Math.floor(Math.random() * nonEmpty.length);
+        let j = Math.floor(Math.random() * nonEmpty.length);
+        if (j === i) j = (i + 1) % nonEmpty.length;
+        cA = nonEmpty[i];
+        cB = nonEmpty[j];
+        const aTop = target.cols[cA].length - 1;
+        const bTop = target.cols[cB].length - 1;
+        const tmp = target.cols[cA][aTop];
+        target.cols[cA][aTop] = target.cols[cB][bTop];
+        target.cols[cB][bTop] = tmp;
+      } else if (nonEmpty.length === 1) {
+        cA = nonEmpty[0];
+        cB = (cA + 1) % COLUMNS;
+        swapBoardColumns(target, cA, cB);
+      }
+      target.catPawTimer = 0.85;
+      target.catPawMax = 0.85;
+      target.catPawCols = [cA, cB];
+      sfx.cat();
+      target.texts.push({ x: 0.5, y: 0.40, vy: -0.10, text: 'MIAU! GETAUSCHT!', color: '#F48FB1', life: 1.35, maxLife: 1.35 });
+    } else if (booster.id === 'MIRROR_FLIP') {
+      target.mirrorTimer = booster.duration;
+      target.texts.push({ x: 0.5, y: 0.42, vy: -0.09, text: 'SPIEGEL-BOARD!', color: '#C5CAE9', life: 1.3, maxLife: 1.3 });
+    } else if (booster.id === 'MYSTERY_LID') {
+      target.mysteryTimer = booster.duration;
+      target.texts.push({ x: 0.5, y: 0.42, vy: -0.09, text: 'DECKEL ZU! ???', color: '#CFD8DC', life: 1.3, maxLife: 1.3 });
+    } else if (booster.id === 'BOBA_SPLASH') {
+      target.bobaTimer = booster.duration;
+      target.bobaBlobs = Array.from({ length: 12 }, (_, idx) => {
+        const life = 1.4 + (idx / 12) * (booster.duration - 1.2) + Math.random() * 0.45;
+        return {
+          x: 0.12 + Math.random() * 0.76,
+          y: 0.12 + Math.random() * 0.74,
+          r: 0.34 + Math.random() * 0.24,
+          life,
+          maxLife: life,
+          phase: Math.random() * Math.PI * 2
+        };
+      });
+      sfx.pop();
+      target.texts.push({ x: 0.5, y: 0.42, vy: -0.09, text: 'TAPIOKA-PLAGE!', color: '#D7CCC8', life: 1.3, maxLife: 1.3 });
+    } else if (booster.id === 'SLIPPERY_CHOPSTICKS') {
+      target.slipTimer = booster.duration;
+      target.slipCharges = 2;
+      sfx.boing();
+      target.texts.push({ x: 0.5, y: 0.42, vy: -0.09, text: 'GLITSCH-STÄBCHEN!', color: '#80DEEA', life: 1.3, maxLife: 1.3 });
     }
   }
 
   function moveCursor(board, delta) {
     if (!board || board.eliminated || board.finished) return;
-    const effDelta = (board.slot.kind === 'HUMAN' && board.invertTimer > 0) ? -delta : delta;
+    let effDelta = delta;
+    if (board.slot.kind === 'HUMAN') {
+      if (board.invertTimer > 0) effDelta = -effDelta;
+      if (board.mirrorTimer > 0) effDelta = -effDelta;
+    }
     const next = Math.max(0, Math.min(COLUMNS - 1, board.cursor + effDelta));
     if (next !== board.cursor) {
       board.cursor = next;
@@ -572,6 +810,18 @@
     const mode = currentMode().id;
 
     if (target === null || dish === target) {
+      if (board.slipTimer > 0 && board.slipCharges > 0) {
+        board.slipCharges -= 1;
+        board.slot.stats.slips += 1;
+        if (board.slipCharges <= 0) board.slipTimer = 0;
+        board.shake = 0.16;
+        board.charMood = 'hurt';
+        board.charMoodTimer = 0.35;
+        board.shots.push({ col, dish, fromY: ny, toY: Math.min(0.94, ny + 0.16), p: 0 });
+        board.texts.push({ x: nx, y: Math.max(0.14, ny - 0.05), vy: -0.16, text: 'FLUTSCH!', color: '#80DEEA', life: 0.85, maxLife: 0.85 });
+        sfx.boing();
+        return;
+      }
       list.pop();
       board.held.push({ col, row, dish });
       board.shots.push({ col, dish, fromY: 0.96, toY: ny, p: 0 });
@@ -582,10 +832,16 @@
         spawnSparks(board, nx, ny, DISHES[dish].border, 5, false);
       } else {
         board.held = [];
+        board.errorStreak = 0;
         board.combo = board.comboTimer > 0 ? board.combo + 1 : 1;
         board.comboTimer = 3.2;
+        board.slot.stats.trios += 1;
+        board.slot.stats.maxCombo = Math.max(board.slot.stats.maxCombo, board.combo);
         board.charMood = 'happy';
         board.charMoodTimer = 0.72;
+        if (board.combo >= 2 || Math.random() < 0.38) {
+          triggerQuip(board, 'trio', 1.7, board.combo >= 2);
+        }
         const pts = 300 * board.combo;
         board.score += pts;
         board.flash = 0.24;
@@ -610,9 +866,15 @@
           const left = board.cols.reduce((s, c) => s + c.length, 0);
           if (left === 0) {
             board.finished = true;
+            triggerQuip(board, 'win', 2.2, true);
             triggerRoundWin(board.slot);
           } else {
+            const wasDead = board.deadlocked;
             board.deadlocked = isDeadlocked(board);
+            if (board.deadlocked && !wasDead) {
+              board.slot.stats.deadlocks += 1;
+              triggerQuip(board, 'deadlock', 2.4, true);
+            }
           }
         }
       }
@@ -622,15 +884,26 @@
       board.held = [];
       board.combo = 0;
       board.comboTimer = 0;
+      board.errorStreak += 1;
+      board.slot.stats.mistakes += 1;
+      board.slot.stats.maxErrorStreak = Math.max(board.slot.stats.maxErrorStreak, board.errorStreak);
       board.stun = (board.handicap && board.handicap.id === 'LONGER_STUN') ? handicapStun(board.handicapStreak) : STUN_DURATION;
       board.charMood = 'hurt';
       board.charMoodTimer = Math.max(0.55, board.stun);
       board.shake = SHAKE_DURATION;
       board.flash = 0.34;
       board.flashColor = C.terracotta;
-      board.texts.push({ x: 0.5, y: 0.48, vy: -0.1, text: 'FALSCH!', color: C.beige, life: 0.75, maxLife: 0.75 });
+      triggerQuip(board, 'error', 1.9, board.errorStreak >= 3);
+      board.texts.push({ x: 0.5, y: 0.48, vy: -0.1, text: board.errorStreak >= 3 ? 'WASABI-ALARM!' : 'FALSCH!', color: board.errorStreak >= 3 ? '#C5E1A5' : C.beige, life: 0.85, maxLife: 0.85 });
       if (board.slot.kind === 'HUMAN') sfx.error();
-      if (mode !== 'BATTLE') board.deadlocked = isDeadlocked(board);
+      if (mode !== 'BATTLE') {
+        const wasDead = board.deadlocked;
+        board.deadlocked = isDeadlocked(board);
+        if (board.deadlocked && !wasDead) {
+          board.slot.stats.deadlocks += 1;
+          triggerQuip(board, 'deadlock', 2.4, true);
+        }
+      }
     }
   }
 
@@ -644,6 +917,7 @@
       board.shake = 0.3;
       board.flash = 0.24;
       board.flashColor = C.terracotta;
+      triggerQuip(board, 'sabotage', 1.7, false);
       board.texts.push({ x: 0.5, y: 0.16, vy: 0.08, text: '+REIHE!', color: C.beige, life: 0.75, maxLife: 0.75 });
       sfx.penalty();
     }
@@ -661,6 +935,8 @@
   function triggerRoundWin(winnerSlot) {
     lastWinner = winnerSlot;
     roundOverElapsed = 0;
+    const winBoard = activeBoards.find(b => b.slot === winnerSlot);
+    if (winBoard) triggerQuip(winBoard, 'win', 2.2, true);
     sfx.victory();
     if (currentMode().id === 'SOLO') {
       pendingHandicap = null;
@@ -674,6 +950,8 @@
       pendingHandicap = null;
       pendingHandicapSlot = null;
       pendingHandicapStreak = 0;
+      const participants = slots.filter(s => s.kind !== 'EMPTY');
+      matchAwards = computeMatchAwards(participants, winnerSlot);
       phase = 'MATCH_OVER';
     } else {
       slots.forEach(s => {
@@ -890,9 +1168,9 @@
     if (phase === 'PLAYING') {
       const p1 = lastBoardRects.find(r => r.board.slot.kind === 'HUMAN');
       if (p1 && mx >= p1.gridLeft && mx <= p1.gridLeft + p1.gridW && my >= p1.playTop && my <= p1.playBottom) {
-        const col = Math.floor((mx - p1.gridLeft) / p1.tileSize);
-        if (col >= 0 && col < COLUMNS) {
-          p1.board.cursor = col;
+        const rawCol = Math.floor((mx - p1.gridLeft) / p1.tileSize);
+        if (rawCol >= 0 && rawCol < COLUMNS) {
+          p1.board.cursor = p1.board.mirrorTimer > 0 ? (COLUMNS - 1 - rawCol) : rawCol;
           shootColumn(p1.board);
         }
       }
@@ -1104,6 +1382,142 @@
     }
 
     drawPortrait(b.slot.charIdx, -size / 2, -size / 2, size, size, 8, true, b.eliminated);
+
+    // Schand-Accessoires bei Fehler-Streak (Schweiß & Wasabi-Dampf)
+    if (!b.eliminated && !b.finished && b.errorStreak >= 2) {
+      const dropY = -size * 0.24 + ((animTime * 22 + phaseOff) % (size * 0.34));
+      ctx.fillStyle = '#81D4FA';
+      ctx.strokeStyle = C.ink;
+      ctx.lineWidth = Math.max(1.2, size * 0.032);
+      ctx.beginPath();
+      ctx.moveTo(size * 0.36, dropY - size * 0.11);
+      ctx.quadraticCurveTo(size * 0.46, dropY + size * 0.04, size * 0.36, dropY + size * 0.08);
+      ctx.quadraticCurveTo(size * 0.26, dropY + size * 0.04, size * 0.36, dropY - size * 0.11);
+      ctx.fill();
+      ctx.stroke();
+    }
+    if (!b.eliminated && !b.finished && b.errorStreak >= 3) {
+      // Dampfstrahlen aus beiden Ohren
+      [-1, 1].forEach(dir => {
+        for (let k = 0; k < 2; k++) {
+          const p = (animTime * 2.4 + k * 0.5) % 1;
+          ctx.globalAlpha = Math.max(0, 1 - p);
+          ctx.fillStyle = C.paperLight;
+          ctx.strokeStyle = C.ink;
+          ctx.lineWidth = Math.max(1, size * 0.025);
+          const px = dir * (size * 0.48 + p * size * 0.28);
+          const py = -size * 0.05 - p * size * 0.22;
+          const pr = size * (0.08 + p * 0.08);
+          ctx.beginPath(); ctx.arc(px, py, pr, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+        }
+      });
+      ctx.globalAlpha = 1;
+      // Rotes Comic-Ärger-Kreuz oben links
+      ctx.save();
+      ctx.translate(-size * 0.32, -size * 0.34);
+      ctx.strokeStyle = '#E53935';
+      ctx.lineWidth = Math.max(2, size * 0.06);
+      ctx.lineCap = 'round';
+      const s = size * 0.09;
+      ctx.beginPath();
+      ctx.moveTo(-s, -s * 0.35); ctx.quadraticCurveTo(-s * 0.2, -s * 0.2, -s * 0.35, -s);
+      ctx.moveTo(s, -s * 0.35); ctx.quadraticCurveTo(s * 0.2, -s * 0.2, s * 0.35, -s);
+      ctx.moveTo(-s, s * 0.35); ctx.quadraticCurveTo(-s * 0.2, s * 0.2, -s * 0.35, s);
+      ctx.moveTo(s, s * 0.35); ctx.quadraticCurveTo(s * 0.2, s * 0.2, s * 0.35, s);
+      ctx.stroke();
+      ctx.restore();
+    }
+    ctx.restore();
+  }
+
+  function drawSpeechBubble(text, anchorX, anchorY, kind, alpha, minX, maxX) {
+    if (!text || alpha <= 0.02) return;
+    ctx.save();
+    ctx.globalAlpha = alpha;
+    const fontSize = Math.max(10, Math.min(14, (maxX - minX) * 0.042));
+    ctx.font = `bold ${fontSize}px sans-serif`;
+    const tw = ctx.measureText(text).width;
+    const bw = Math.min(maxX - minX - 8, tw + 18);
+    const bh = fontSize + 12;
+    const bx = Math.max(minX + 4, Math.min(maxX - bw - 4, anchorX - bw * 0.25));
+    const by = Math.max(6, anchorY - bh - 8);
+    const bg = kind === 'error' || kind === 'sabotage' ? '#FFF3E0' : (kind === 'win' ? '#FFF8E1' : C.paperLight);
+    const stroke = kind === 'error' || kind === 'sabotage' ? C.terracotta : (kind === 'win' ? C.ochre : C.ink);
+
+    // Comic-Schatten
+    ctx.fillStyle = C.ink;
+    roundRect(bx + 2.5, by + 2.5, bw, bh, 9); ctx.fill();
+    // Blase
+    ctx.fillStyle = bg;
+    roundRect(bx, by, bw, bh, 9); ctx.fill();
+    ctx.strokeStyle = stroke;
+    ctx.lineWidth = 2;
+    roundRect(bx, by, bw, bh, 9); ctx.stroke();
+
+    // Kleines Schwänzchen zum Avatar
+    const tailX = Math.max(bx + 10, Math.min(bx + bw - 10, anchorX));
+    ctx.fillStyle = bg;
+    ctx.beginPath();
+    ctx.moveTo(tailX - 5, by + bh - 1);
+    ctx.lineTo(tailX + 2, by + bh + 6);
+    ctx.lineTo(tailX + 5, by + bh - 1);
+    ctx.closePath();
+    ctx.fill();
+    ctx.strokeStyle = stroke;
+    ctx.lineWidth = 1.8;
+    ctx.beginPath();
+    ctx.moveTo(tailX - 5, by + bh - 1);
+    ctx.lineTo(tailX + 2, by + bh + 6);
+    ctx.lineTo(tailX + 5, by + bh - 1);
+    ctx.stroke();
+
+    ctx.fillStyle = C.ink;
+    ctx.textAlign = 'center';
+    ctx.fillText(text, bx + bw / 2, by + bh * 0.68, bw - 10);
+    ctx.restore();
+  }
+
+  function drawMysteryTile(x, y, size, opts = {}) {
+    const pad = size * 0.05;
+    const r = size * 0.17;
+    const sh = Math.max(2, size * 0.055);
+    const rx = x + pad, ry = y + pad, rw = size - pad * 2 - sh * 0.35, rh = size - pad * 2 - sh * 0.35;
+
+    ctx.fillStyle = C.ink; roundRect(rx + sh, ry + sh, rw, rh, r); ctx.fill();
+    ctx.fillStyle = '#455A64'; roundRect(rx, ry, rw, rh, r); ctx.fill();
+    ctx.fillStyle = '#546E7A'; roundRect(rx + rw * 0.08, ry + rh * 0.08, rw * 0.84, rh * 0.72, r * 0.7); ctx.fill();
+    ctx.strokeStyle = opts.highlight ? C.paperLight : C.ink;
+    ctx.lineWidth = opts.highlight ? Math.max(2.5, size * 0.068) : Math.max(1.8, size * 0.044);
+    roundRect(rx, ry, rw, rh, r); ctx.stroke();
+
+    ctx.fillStyle = C.beige;
+    ctx.font = `bold ${Math.max(12, rw * 0.56)}px sans-serif`;
+    ctx.textAlign = 'center';
+    ctx.fillText('?', rx + rw / 2, ry + rh * 0.68);
+  }
+
+  function drawCatPaw(x, y, size) {
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.rotate(Math.sin(animTime * 22) * 0.18);
+    // Weißer Pfoten-Arm
+    ctx.fillStyle = C.paperLight;
+    ctx.strokeStyle = C.ink;
+    ctx.lineWidth = Math.max(2.2, size * 0.06);
+    roundRect(-size * 0.42, -size * 0.15, size * 0.84, size * 1.15, size * 0.4);
+    ctx.fill();
+    ctx.stroke();
+    // Goldener Glückskatzen-Glöckchen-Ring
+    ctx.fillStyle = '#E53935';
+    roundRect(-size * 0.44, size * 0.38, size * 0.88, size * 0.16, size * 0.07);
+    ctx.fill();
+    ctx.stroke();
+    // Rosa Ballen
+    ctx.fillStyle = '#F48FB1';
+    ctx.beginPath(); ctx.ellipse(0, size * 0.12, size * 0.19, size * 0.14, 0, 0, Math.PI * 2); ctx.fill();
+    [[-0.2, -0.02], [0, -0.07], [0.2, -0.02]].forEach(([ox, oy]) => {
+      ctx.beginPath(); ctx.arc(ox * size, oy * size, size * 0.075, 0, Math.PI * 2); ctx.fill();
+    });
     ctx.restore();
   }
 
@@ -1402,18 +1816,46 @@
     } else if (phase === 'ROUND_OVER' || phase === 'MATCH_OVER') {
       ctx.fillStyle = 'rgba(21,23,26,0.72)'; ctx.fillRect(0, 0, w, h);
       const isMatch = phase === 'MATCH_OVER';
-      const pw = w * (isMatch ? 0.68 : 0.60), ph = h * (isMatch ? 0.62 : 0.52);
+      const hasAwards = isMatch && matchAwards.length > 0;
+      const pw = w * (isMatch ? 0.78 : 0.60), ph = h * (isMatch ? 0.72 : 0.52);
       const px = (w - pw) / 2, py = (h - ph) / 2;
       drawComicPanel(px, py, pw, ph, 20, C.panel, C.ochre, 9, 4.5);
       if (lastWinner) {
-        const pr = { x: px + 28, y: py + 28, w: ph * 0.62, h: ph - 56 };
+        const pr = { x: px + 26, y: py + 26, w: ph * (hasAwards ? 0.44 : 0.62), h: ph * (hasAwards ? 0.72 : 1) - (hasAwards ? 0 : 52) };
         drawPortrait(lastWinner.charIdx, pr.x, pr.y, pr.w, pr.h, 14, false, false);
         const tx = (pr.x + pr.w + px + pw) / 2;
         ctx.textAlign = 'center';
-        ctx.fillStyle = C.ochre; ctx.font = `bold ${h * (isMatch ? 0.056 : 0.044)}px sans-serif`;
-        ctx.fillText(isMatch ? 'CHAMPION!' : (currentMode().id === 'SOLO' ? `LEVEL ${soloLevel} GESCHAFFT!` : CHARACTERS[lastWinner.charIdx].name), tx, py + ph * 0.28);
-        ctx.fillStyle = C.beige; ctx.font = `bold ${h * (isMatch ? 0.042 : 0.03)}px sans-serif`;
-        ctx.fillText(isMatch ? CHARACTERS[lastWinner.charIdx].name : (currentMode().id === 'SOLO' ? CHARACTERS[lastWinner.charIdx].name : `gewinnt Runde ${roundNumber} (${lastWinner.roundWins}/${roundsToWin})`), tx, py + ph * 0.42);
+        ctx.fillStyle = C.ochre; ctx.font = `bold ${h * (isMatch ? 0.052 : 0.044)}px sans-serif`;
+        ctx.fillText(isMatch ? 'CHAMPION!' : (currentMode().id === 'SOLO' ? `LEVEL ${soloLevel} GESCHAFFT!` : CHARACTERS[lastWinner.charIdx].name), tx, py + ph * (hasAwards ? 0.16 : 0.28));
+        ctx.fillStyle = C.beige; ctx.font = `bold ${h * (isMatch ? 0.036 : 0.03)}px sans-serif`;
+        ctx.fillText(isMatch ? CHARACTERS[lastWinner.charIdx].name : (currentMode().id === 'SOLO' ? CHARACTERS[lastWinner.charIdx].name : `gewinnt Runde ${roundNumber} (${lastWinner.roundWins}/${roundsToWin})`), tx, py + ph * (hasAwards ? 0.26 : 0.42));
+        if (hasAwards) {
+          const awAreaX = pr.x + pr.w + 22;
+          const awAreaW = px + pw - awAreaX - 24;
+          const cols = matchAwards.length <= 2 ? matchAwards.length : 2;
+          const rows = Math.ceil(matchAwards.length / cols);
+          const gapX = 12, gapY = 10;
+          const cardW = (awAreaW - gapX * (cols - 1)) / cols;
+          const cardH = Math.min(ph * 0.21, (ph * 0.42 - gapY * (rows - 1)) / rows);
+          const startY = py + ph * 0.31;
+          matchAwards.forEach((aw, i) => {
+            const col = i % cols;
+            const row = Math.floor(i / cols);
+            const cx = awAreaX + col * (cardW + gapX);
+            const cy = startY + row * (cardH + gapY);
+            drawComicPanel(cx, cy, cardW, cardH, 10, C.panelDark, aw.slot.accentColor, 3, 2.2);
+            const mini = Math.min(cardH - 14, 44);
+            drawPortrait(aw.slot.charIdx, cx + 8, cy + (cardH - mini) / 2, mini, mini, 7, true, false);
+            ctx.textAlign = 'left';
+            ctx.fillStyle = C.highlightGold;
+            ctx.font = `bold ${Math.max(10, Math.min(16, cardH * 0.25))}px sans-serif`;
+            ctx.fillText(aw.title, cx + mini + 15, cy + cardH * 0.36, cardW - mini - 22);
+            ctx.fillStyle = C.beige;
+            ctx.font = `${Math.max(9, Math.min(13, cardH * 0.21))}px sans-serif`;
+            ctx.fillText(`${CHARACTERS[aw.slot.charIdx].name} · ${aw.detail}`, cx + mini + 15, cy + cardH * 0.71, cardW - mini - 22);
+          });
+          ctx.textAlign = 'center';
+        }
         if (!isMatch && currentMode().id !== 'SOLO' && pendingHandicap) {
           ctx.fillStyle = C.terracotta;
           ctx.font = `bold ${h * 0.025}px sans-serif`;
@@ -1422,7 +1864,7 @@
         }
         ctx.fillStyle = C.sage; ctx.font = `bold ${h * 0.032}px sans-serif`;
         if (isMatch) {
-          ctx.fillText('A / START · Revanche', tx, py + ph * 0.72);
+          ctx.fillText('A / START · Revanche', tx, py + ph * 0.83);
         } else {
           ctx.fillText(currentMode().id === 'SOLO' ? 'Countdown zum nächsten Level...' : 'Countdown zur nächsten Runde...', tx, py + ph * 0.68);
           const barW = (px + pw - pr.x - pr.w - 48) * 0.82;
@@ -1440,7 +1882,7 @@
           roundRect(barX, barY, barW, barH, barH / 2); ctx.stroke();
         }
         ctx.fillStyle = C.beigeMuted; ctx.font = `${h * 0.023}px sans-serif`;
-        ctx.fillText(isMatch ? 'B / Klick · Zurück' : 'A / START: Sofort  ·  B: Lobby', tx, py + ph * 0.88);
+        ctx.fillText(isMatch ? 'B / Klick · Zurück' : 'A / START: Sofort  ·  B: Lobby', tx, py + ph * 0.92);
       }
     }
   }
@@ -1507,22 +1949,34 @@
     const gridW = tileSize * COLUMNS, gridLeft = rx + (rw - gridW) / 2;
     lastBoardRects.push({ board: b, gridLeft, gridW, playTop, playBottom, tileSize });
 
+    const mirrored = b.mirrorTimer > 0 && !b.eliminated && !b.finished;
+    const visualCol = c => mirrored ? (COLUMNS - 1 - c) : c;
+    const visCursor = visualCol(b.cursor);
+
     for (let c = 0; c < COLUMNS; c++) {
-      ctx.fillStyle = c === b.cursor ? 'rgba(127,160,178,0.18)' : (c % 2 === 0 ? 'rgba(237,226,204,0.06)' : 'rgba(21,23,26,0.12)');
+      ctx.fillStyle = c === visCursor ? 'rgba(127,160,178,0.18)' : (c % 2 === 0 ? 'rgba(237,226,204,0.06)' : 'rgba(21,23,26,0.12)');
       ctx.fillRect(gridLeft + c * tileSize + 1, playTop, tileSize - 2, playH);
     }
 
     const pushPx = currentMode().id === 'BATTLE' ? b.pushOffset * tileSize * 0.25 : 0;
     const target = b.held.length ? b.held[0].dish : null;
+    const mystery = b.mysteryTimer > 0 && !b.eliminated && !b.finished;
     for (let c = 0; c < COLUMNS; c++) {
+      const vc = visualCol(c);
       const list = b.cols[c];
       for (let r = 0; r < list.length; r++) {
         const isBot = r === list.length - 1;
-        drawDishTile(list[r], gridLeft + c * tileSize, playTop + r * tileSize + pushPx, tileSize, {
-          highlight: isBot && c === b.cursor && target === null,
-          match: isBot && target !== null && list[r] === target,
-          dimmed: isBot && target !== null && list[r] !== target
-        });
+        if (mystery) {
+          drawMysteryTile(gridLeft + vc * tileSize, playTop + r * tileSize + pushPx, tileSize, {
+            highlight: isBot && c === b.cursor
+          });
+        } else {
+          drawDishTile(list[r], gridLeft + vc * tileSize, playTop + r * tileSize + pushPx, tileSize, {
+            highlight: isBot && c === b.cursor && target === null,
+            match: isBot && target !== null && list[r] === target,
+            dimmed: isBot && target !== null && list[r] !== target
+          });
+        }
       }
     }
 
@@ -1534,7 +1988,7 @@
         if (list.length <= 1) continue;
         const fogH = (list.length - 1) * tileSize;
         ctx.fillStyle = `rgba(237,226,204,${handicapFogOverlay(streak)})`;
-        ctx.fillRect(gridLeft + c * tileSize + 2, playTop + pushPx, tileSize - 4, fogH);
+        ctx.fillRect(gridLeft + visualCol(c) * tileSize + 2, playTop + pushPx, tileSize - 4, fogH);
       }
       ctx.fillStyle = `rgba(237,226,204,${handicapFogPuffAlpha(streak)})`;
       const puffCount = handicapFogPuffCount(streak);
@@ -1550,7 +2004,7 @@
     }
 
     if (b.frozenTimer > 0 && b.frozenCol >= 0 && b.frozenCol < COLUMNS && !b.eliminated && !b.finished) {
-      const colLeft = gridLeft + b.frozenCol * tileSize;
+      const colLeft = gridLeft + visualCol(b.frozenCol) * tileSize;
       ctx.save();
       ctx.fillStyle = 'rgba(129, 212, 250, 0.50)';
       roundRect(colLeft + 2, playTop + pushPx, tileSize - 4, playH - pushPx, 8); ctx.fill();
@@ -1582,22 +2036,71 @@
       ctx.restore();
     }
 
+    if (b.bobaBlobs && b.bobaBlobs.length > 0 && !b.eliminated && !b.finished) {
+      ctx.save();
+      b.bobaBlobs.forEach(blob => {
+        const popFade = Math.min(1, blob.life / 0.28);
+        const wobble = 1 + 0.08 * Math.sin(animTime * 9 + blob.phase);
+        const bx = gridLeft + blob.x * gridW;
+        const by = playTop + blob.y * playH + Math.sin(animTime * 3 + blob.phase) * 3;
+        const br = tileSize * blob.r * wobble * (0.65 + 0.35 * popFade);
+        ctx.globalAlpha = 0.92 * popFade;
+        ctx.fillStyle = '#2B1B17';
+        ctx.strokeStyle = C.ink;
+        ctx.lineWidth = 2;
+        ctx.beginPath(); ctx.arc(bx, by, br, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+        // Glanzpunkt
+        ctx.fillStyle = 'rgba(255, 240, 225, 0.45)';
+        ctx.beginPath(); ctx.arc(bx - br * 0.32, by - br * 0.32, br * 0.28, 0, Math.PI * 2); ctx.fill();
+      });
+      ctx.restore();
+    }
+
+    if (b.catPawTimer > 0 && !b.eliminated && !b.finished) {
+      const p = 1 - b.catPawTimer / Math.max(0.01, b.catPawMax);
+      const [cA, cB] = b.catPawCols || [0, 1];
+      const xA = gridLeft + (visualCol(cA) + 0.5) * tileSize;
+      const xB = gridLeft + (visualCol(cB) + 0.5) * tileSize;
+      const pawX = xA + (xB - xA) * p;
+      const pawY = playTop + Math.min(playH * 0.65, tileSize * 2.2) + Math.sin(p * Math.PI) * -tileSize * 0.35;
+      drawCatPaw(pawX, pawY, tileSize * 1.1);
+    }
+
+    // Aktive Sabotage-Badges oben am Grid
+    const activeBadges = [];
+    if (b.invertTimer > 0) activeBadges.push({ text: '◀▶ INVERTIERT', bg: '#8E24AA' });
+    if (mirrored) activeBadges.push({ text: '⇄ SPIEGEL', bg: '#3F51B5' });
+    if (mystery) activeBadges.push({ text: '? DECKEL ZU', bg: '#546E7A' });
+    if (b.slipTimer > 0 && b.slipCharges > 0) activeBadges.push({ text: `GLITSCH ×${b.slipCharges}`, bg: '#00838F' });
+
     if (b.invertTimer > 0 && !b.eliminated && !b.finished) {
       ctx.save();
       ctx.strokeStyle = `rgba(171, 71, 188, ${0.7 + 0.3 * Math.sin(animTime * 10)})`;
       ctx.lineWidth = 5;
       roundRect(gridLeft + 2, playTop + 2, gridW - 4, playH - 4, 8); ctx.stroke();
-      const invText = '◀▶ INVERTIERT';
-      const invSize = Math.max(10, Math.min(14, hdrH * 0.21));
-      ctx.font = `bold ${invSize}px sans-serif`;
-      const invW = ctx.measureText(invText).width + 20;
-      const invH = invSize + 10;
-      const invX = gridLeft + (gridW - invW) / 2;
-      const invY = playTop + 8;
-      ctx.fillStyle = '#8E24AA'; roundRect(invX, invY, invW, invH, invH / 2); ctx.fill();
-      ctx.strokeStyle = C.ink; ctx.lineWidth = 1.6; roundRect(invX, invY, invW, invH, invH / 2); ctx.stroke();
-      ctx.fillStyle = '#FFF'; ctx.textAlign = 'center';
-      ctx.fillText(invText, invX + invW / 2, invY + invH * 0.7);
+      ctx.restore();
+    } else if (mirrored) {
+      ctx.save();
+      ctx.strokeStyle = `rgba(92, 107, 192, ${0.7 + 0.3 * Math.sin(animTime * 9)})`;
+      ctx.lineWidth = 5;
+      roundRect(gridLeft + 2, playTop + 2, gridW - 4, playH - 4, 8); ctx.stroke();
+      ctx.restore();
+    }
+    if (activeBadges.length > 0 && !b.eliminated && !b.finished) {
+      ctx.save();
+      const bSize = Math.max(10, Math.min(13, hdrH * 0.19));
+      ctx.font = `bold ${bSize}px sans-serif`;
+      let by = playTop + 6;
+      activeBadges.slice(0, 3).forEach(bg => {
+        const bw = ctx.measureText(bg.text).width + 18;
+        const bh = bSize + 9;
+        const bx = gridLeft + (gridW - bw) / 2;
+        ctx.fillStyle = bg.bg; roundRect(bx, by, bw, bh, bh / 2); ctx.fill();
+        ctx.strokeStyle = C.ink; ctx.lineWidth = 1.6; roundRect(bx, by, bw, bh, bh / 2); ctx.stroke();
+        ctx.fillStyle = '#FFF'; ctx.textAlign = 'center';
+        ctx.fillText(bg.text, bx + bw / 2, by + bh * 0.72);
+        by += bh + 4;
+      });
       ctx.restore();
     }
 
@@ -1661,7 +2164,7 @@
 
     b.shots.forEach(s => {
       const sy = playTop + (s.fromY + (s.toY - s.fromY) * s.p) * playH;
-      drawDishTile(s.dish, gridLeft + s.col * tileSize + tileSize * 0.12, sy, tileSize * 0.76, { highlight: true });
+      drawDishTile(s.dish, gridLeft + visualCol(s.col) * tileSize + tileSize * 0.12, sy, tileSize * 0.76, { highlight: true });
     });
 
     b.particles.forEach(p => {
@@ -1679,13 +2182,14 @@
     ctx.globalAlpha = 1;
 
     // Chopstick Shooter
-    const scx = gridLeft + b.cursor * tileSize + tileSize / 2 + (b.stun > 0 ? Math.sin(animTime * 48) * tileSize * 0.08 : 0);
+    const scx = gridLeft + visCursor * tileSize + tileSize / 2 + (b.stun > 0 ? Math.sin(animTime * 48) * tileSize * 0.08 : 0);
     const sy = playBottom + shooterH * 0.3;
     const spread = b.held.length ? 0.19 : 0.28;
+    const chopColor = b.stun > 0 ? C.terracotta : (b.slipTimer > 0 && b.slipCharges > 0 ? '#4DD0E1' : C.wood);
     ctx.strokeStyle = C.ink; ctx.lineWidth = Math.max(5, tileSize * 0.14); ctx.lineCap = 'round';
     ctx.beginPath(); ctx.moveTo(scx - tileSize * 0.22, sy + tileSize * 0.22); ctx.lineTo(scx - tileSize * spread * 0.85, sy - tileSize * 0.4);
     ctx.moveTo(scx + tileSize * 0.22, sy + tileSize * 0.22); ctx.lineTo(scx + tileSize * spread * 0.85, sy - tileSize * 0.4); ctx.stroke();
-    ctx.strokeStyle = b.stun > 0 ? C.terracotta : C.wood; ctx.lineWidth = Math.max(2.5, tileSize * 0.075);
+    ctx.strokeStyle = chopColor; ctx.lineWidth = Math.max(2.5, tileSize * 0.075);
     ctx.beginPath(); ctx.moveTo(scx - tileSize * 0.22, sy + tileSize * 0.22); ctx.lineTo(scx - tileSize * spread * 0.85, sy - tileSize * 0.4);
     ctx.moveTo(scx + tileSize * 0.22, sy + tileSize * 0.22); ctx.lineTo(scx + tileSize * spread * 0.85, sy - tileSize * 0.4); ctx.stroke();
 
@@ -1721,6 +2225,12 @@
       ctx.fillStyle = C.terracotta; ctx.font = `bold ${Math.max(20, rw * 0.11)}px sans-serif`;
       ctx.fillText('RAUS!', rx + rw / 2, ry + rh * 0.52);
     }
+
+    // Comic-Sprechblase über dem Charakter-Avatar
+    if (b.quipTimer > 0 && b.quipText) {
+      const qa = Math.min(1, b.quipTimer / 0.35);
+      drawSpeechBubble(b.quipText, rx + 12 + avSize * 0.55, ry + 8, b.quipKind, qa, rx, rx + rw);
+    }
     ctx.restore();
   }
 
@@ -1753,6 +2263,7 @@
         if (b.shake > 0) b.shake = Math.max(0, b.shake - dt);
         if (b.flash > 0) b.flash = Math.max(0, b.flash - dt);
         if (b.charMoodTimer > 0) { b.charMoodTimer = Math.max(0, b.charMoodTimer - dt); if (b.charMoodTimer === 0) b.charMood = 'idle'; }
+        if (b.quipTimer > 0) b.quipTimer = Math.max(0, b.quipTimer - dt);
         b.shots = b.shots.filter(s => { s.p += dt / 0.14; return s.p < 1; });
         b.particles = b.particles.filter(p => { p.life -= dt; p.x += p.vx * dt; p.y += p.vy * dt; p.vy += (p.steam ? -0.14 : 0.65) * dt; return p.life > 0; });
         b.texts = b.texts.filter(t => { t.life -= dt; t.y += t.vy * dt; return t.life > 0; });
@@ -1777,6 +2288,17 @@
         if (b.invertTimer > 0) b.invertTimer = Math.max(0, b.invertTimer - dt);
         if (b.soyTimer > 0) b.soyTimer = Math.max(0, b.soyTimer - dt);
         if (b.frozenTimer > 0) { b.frozenTimer = Math.max(0, b.frozenTimer - dt); if (b.frozenTimer <= 0) b.frozenCol = -1; }
+        if (b.mirrorTimer > 0) b.mirrorTimer = Math.max(0, b.mirrorTimer - dt);
+        if (b.mysteryTimer > 0) b.mysteryTimer = Math.max(0, b.mysteryTimer - dt);
+        if (b.bobaTimer > 0) b.bobaTimer = Math.max(0, b.bobaTimer - dt);
+        if (b.bobaBlobs && b.bobaBlobs.length > 0) {
+          const prevLen = b.bobaBlobs.length;
+          b.bobaBlobs = b.bobaBlobs.filter(blob => { blob.life -= dt; return blob.life > 0; });
+          if (b.bobaBlobs.length < prevLen && b.slot.kind === 'HUMAN') sfx.pop();
+        }
+        if (b.slipTimer > 0) { b.slipTimer = Math.max(0, b.slipTimer - dt); if (b.slipTimer <= 0) b.slipCharges = 0; }
+        if (b.catPawTimer > 0) b.catPawTimer = Math.max(0, b.catPawTimer - dt);
+        if (b.quipTimer > 0) b.quipTimer = Math.max(0, b.quipTimer - dt);
         if (b.shake > 0) b.shake = Math.max(0, b.shake - dt);
         if (b.flash > 0) b.flash = Math.max(0, b.flash - dt);
         if (b.charMoodTimer > 0) { b.charMoodTimer = Math.max(0, b.charMoodTimer - dt); if (b.charMoodTimer === 0) b.charMood = 'idle'; }
