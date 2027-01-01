@@ -297,7 +297,8 @@
     kind: 'EMPTY', // EMPTY, HUMAN, BOT_EASY, BOT_MEDIUM
     deviceId: null, // e.g. 'gp-0' or 'kbd'
     deviceName: '',
-    roundWins: 0
+    roundWins: 0,
+    handicapLevel: 0
   }));
 
   let activeBoards = [];
@@ -339,7 +340,7 @@
   }
 
   function startNewMatch() {
-    slots.forEach(s => { s.roundWins = 0; });
+    slots.forEach(s => { s.roundWins = 0; s.handicapLevel = 0; });
     roundNumber = 1;
     lastWinner = null;
     pendingHandicap = null;
@@ -546,7 +547,15 @@
       pendingHandicapStreak = 0;
       phase = 'MATCH_OVER';
     } else {
-      pendingHandicapStreak = (pendingHandicapSlot === winnerSlot) ? pendingHandicapStreak + 1 : 1;
+      slots.forEach(s => {
+        if (s.kind === 'EMPTY') return;
+        if (s === winnerSlot) {
+          s.handicapLevel = Math.min(HANDICAP_MAX_TIER, s.handicapLevel + 1);
+        } else {
+          s.handicapLevel = Math.max(0, s.handicapLevel - 1);
+        }
+      });
+      pendingHandicapStreak = winnerSlot.handicapLevel;
       pendingHandicapSlot = winnerSlot;
       pendingHandicap = pickRandomHandicap(currentMode().id);
       phase = 'ROUND_OVER';
@@ -1158,7 +1167,7 @@
         drawComicPanel(bx, by, bw, bh, 12, C.terracotta, C.ochre, 5, 3);
         ctx.fillStyle = C.beige;
         ctx.font = `bold ${h * 0.027}px sans-serif`;
-        const streakTag = streak >= 2 ? ` (${streak}× SERIE)` : '';
+        const streakTag = streak >= 2 ? ` (STUFE ${streak})` : '';
         const hText = `HANDICAP ${CHARACTERS[pendingHandicapSlot.charIdx].name}${streakTag}: ${handicapLabel(pendingHandicap, currentMode().id, streak)}  ·  ${handicapShort(pendingHandicap, currentMode().id, streak)}`;
         ctx.fillText(hText, w * 0.5, by + bh * 0.64);
       }
@@ -1193,7 +1202,7 @@
         if (!isMatch && currentMode().id !== 'SOLO' && pendingHandicap) {
           ctx.fillStyle = C.terracotta;
           ctx.font = `bold ${h * 0.025}px sans-serif`;
-          const hint = pendingHandicapStreak >= 2 ? `Handicap nächste Runde (${pendingHandicapStreak}× Serie): ???` : 'Handicap nächste Runde: ???';
+          const hint = pendingHandicapStreak >= 2 ? `Handicap nächste Runde (Stufe ${pendingHandicapStreak}): ???` : 'Handicap nächste Runde: ???';
           ctx.fillText(hint, tx, py + ph * 0.54);
         }
         ctx.fillStyle = C.sage; ctx.font = `bold ${h * 0.032}px sans-serif`;

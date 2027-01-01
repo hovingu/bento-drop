@@ -845,7 +845,7 @@ class GameRenderer(private val resources: Resources) {
             drawComicPanel(canvas, pillRect, 12f, TERRACOTTA, OCHRE, shadowOff = 5f, strokeWidth = 3f)
             textPaint.color = BEIGE
             textPaint.textSize = h * 0.027f
-            val streakTag = if (streak >= 2) " (${streak}× SERIE)" else ""
+            val streakTag = if (streak >= 2) " (STUFE $streak)" else ""
             val hText = "HANDICAP ${hSlot.character.displayName}$streakTag: ${handicap.labelFor(engine.selectedMode, streak)}  ·  ${handicap.shortFor(engine.selectedMode, streak)}"
             canvas.drawText(hText, w * 0.5f, by + bh * 0.64f, textPaint)
         }
@@ -924,7 +924,7 @@ class GameRenderer(private val resources: Resources) {
                 textPaint.color = TERRACOTTA
                 textPaint.textSize = h * 0.025f
                 val streak = engine.pendingHandicapStreak
-                val hint = if (streak >= 2) "Handicap nächste Runde (${streak}× Serie): ???" else "Handicap nächste Runde: ???"
+                val hint = if (streak >= 2) "Handicap nächste Runde (Stufe $streak): ???" else "Handicap nächste Runde: ???"
                 canvas.drawText(hint, tx, rect.top + panelH * 0.54f, textPaint)
             }
 

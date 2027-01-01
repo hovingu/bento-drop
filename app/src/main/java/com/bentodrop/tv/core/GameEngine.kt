@@ -268,6 +268,7 @@ class GameEngine(
     private fun startNewMatch() {
         for (slot in slots) {
             slot.roundWins = 0
+            slot.handicapLevel = 0
         }
         roundNumber = 1
         lastRoundWinner = null
@@ -640,7 +641,15 @@ class GameEngine(
             pendingHandicapStreak = 0
             phase = GamePhase.MATCH_OVER
         } else {
-            pendingHandicapStreak = if (pendingHandicapSlot === winner) pendingHandicapStreak + 1 else 1
+            for (slot in slots) {
+                if (!slot.isActive) continue
+                if (slot === winner) {
+                    slot.handicapLevel = (slot.handicapLevel + 1).coerceAtMost(WinnerHandicap.MAX_TIER)
+                } else {
+                    slot.handicapLevel = (slot.handicapLevel - 1).coerceAtLeast(0)
+                }
+            }
+            pendingHandicapStreak = winner.handicapLevel
             pendingHandicapSlot = winner
             pendingHandicap = WinnerHandicap.pickRandom(selectedMode, rng)
             phase = GamePhase.ROUND_OVER

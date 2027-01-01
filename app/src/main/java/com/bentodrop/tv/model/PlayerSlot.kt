@@ -17,7 +17,8 @@ data class PlayerSlot(
     var kind: SlotKind = SlotKind.EMPTY,
     var deviceId: Int? = null,
     var controllerName: String = "",
-    var roundWins: Int = 0
+    var roundWins: Int = 0,
+    var handicapLevel: Int = 0
 ) {
     val isActive: Boolean get() = kind != SlotKind.EMPTY
     val isHuman: Boolean get() = kind == SlotKind.HUMAN
