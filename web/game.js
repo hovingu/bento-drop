@@ -116,10 +116,62 @@
 
   const PLAYER_COLORS = ['#C96F53', '#6A92A8', '#7DA081', '#9B80A4'];
   const MODES = [
-    { id: 'RACE', title: 'RENNEN', subtitle: 'Gleiches Board · Wer räumt zuerst ab?', minPlayers: 1 },
-    { id: 'BATTLE', title: 'KAMPF', subtitle: 'Endlos-Battle · Schicke Straf-Reihen!', minPlayers: 2 },
-    { id: 'CHAOS', title: 'CHAOS', subtitle: 'Sabotage-Booster · Ärgere die anderen!', minPlayers: 2 },
-    { id: 'SOLO', title: 'SOLO-PUZZLE', subtitle: 'Ohne Zeitdruck · Steigende Level', minPlayers: 1 }
+    {
+      id: 'RACE',
+      title: 'RENNEN',
+      subtitle: 'Gleiches Board · Wer räumt zuerst ab?',
+      description: 'Alle bekommen exakt dasselbe Board. Wer sein Brett als Erstes komplett leer räumt, gewinnt die Runde!',
+      minPlayers: 1
+    },
+    {
+      id: 'BATTLE',
+      title: 'KAMPF',
+      subtitle: 'Endlos-Battle · Schicke Straf-Reihen!',
+      description: 'Von oben rücken ständig neue Reihen nach. Jedes Trio schickt den anderen Straf-Reihen – wer die rote Linie reißt, fliegt raus!',
+      minPlayers: 2
+    },
+    {
+      id: 'CHAOS',
+      title: 'CHAOS',
+      subtitle: 'Sabotage-Booster · Ärgere die anderen!',
+      description: 'Räume dein Board vor den anderen ab! Trios laden deinen Sabotage-Booster auf – mit X/Q/E ärgerst du die Führenden.',
+      minPlayers: 2
+    },
+    {
+      id: 'ORDER',
+      title: 'KÜCHEN-BESTELLUNG',
+      subtitle: 'Order Rush · Kassiere die Bons!',
+      description: 'Oben leuchten 2 Gäste-Bestellungen. Nur passende Trios bringen Bon-Punkte! Andere Trios helfen beim Freigraben. Ziel: 5 Bons zuerst.',
+      minPlayers: 1
+    },
+    {
+      id: 'SWAP',
+      title: 'SCHICHTWECHSEL',
+      subtitle: 'Board-Tausch · Alle 12 s wandern die Bretter!',
+      description: 'Alle 12 Sekunden rotieren alle Boards einen Platz nach rechts – inklusive angefangener Trios! Wer ein Brett komplett leert, gewinnt.',
+      minPlayers: 2
+    },
+    {
+      id: 'COOP',
+      title: 'BENTO-TEAM',
+      subtitle: 'Ein-Brett-Koop · Gemeinsam abräumen!',
+      description: 'Alle spielen gleichzeitig auf EINEM großen Board und bauen zusammen Trios! Ein Fehler stoppt kurz alle. Ziel: Brett gemeinsam leeren!',
+      minPlayers: 2
+    },
+    {
+      id: 'ELIM',
+      title: 'HEISSE PFANNE',
+      subtitle: 'Blitz-Runde · Die wenigsten Trios fliegen!',
+      description: 'Kurze Wellen (15 s)! Am Ende jeder Welle fliegt raus, wer die wenigsten Trios geschafft hat. Wer als Letztes übrig bleibt, gewinnt!',
+      minPlayers: 2
+    },
+    {
+      id: 'SOLO',
+      title: 'SOLO-PUZZLE',
+      subtitle: 'Ohne Zeitdruck · Steigende Level',
+      description: 'Entspanntes Knobeln allein durch immer kniffligere Level. Bei Sackgasse kannst du dein Board jederzeit mit Y / R neu starten.',
+      minPlayers: 1
+    }
   ];
 
   const SABOTAGE_BOOSTERS = [
@@ -230,9 +282,9 @@
     };
   }
 
-  function generateSolvableBoard(seed, trioCount = 8, maxColHeight = 7, variety = 5) {
+  function generateSolvableBoard(seed, trioCount = 8, maxColHeight = 7, variety = 5, numCols = COLUMNS) {
     const rand = makeRng(seed);
-    const cols = Array.from({ length: COLUMNS }, () => []);
+    const cols = Array.from({ length: numCols }, () => []);
     let lastDish = -1;
     for (let t = 0; t < trioCount; t++) {
       let dish = Math.floor(rand() * variety);
@@ -242,7 +294,7 @@
       lastDish = dish;
       const spread = rand() < 0.72;
       const avail = [];
-      for (let c = 0; c < COLUMNS; c++) if (cols[c].length < maxColHeight) avail.push(c);
+      for (let c = 0; c < numCols; c++) if (cols[c].length < maxColHeight) avail.push(c);
       for (let i = avail.length - 1; i > 0; i--) {
         const j = Math.floor(rand() * (i + 1));
         [avail[i], avail[j]] = [avail[j], avail[i]];
@@ -254,7 +306,7 @@
         } else {
           const minH = Math.min(...cols.map(a => a.length));
           const shortCols = [];
-          for (let c = 0; c < COLUMNS; c++) if (cols[c].length === minH) shortCols.push(c);
+          for (let c = 0; c < numCols; c++) if (cols[c].length === minH) shortCols.push(c);
           col = shortCols[Math.floor(rand() * shortCols.length)];
         }
         cols[col].push(dish);
@@ -264,6 +316,7 @@
   }
 
   function isDeadlocked(board) {
+    const numCols = board.cols.length;
     const total = board.cols.reduce((s, c) => s + c.length, 0) + board.held.length;
     if (total === 0) return false;
     if (board.held.length > 0) {
@@ -289,7 +342,7 @@
     // Also check immediate stackable trios
     for (let d = 0; d < DISHES.length; d++) {
       let avail = 0;
-      for (let c = 0; c < COLUMNS; c++) {
+      for (let c = 0; c < numCols; c++) {
         const cl = sim[c];
         for (let r = cl.length - 1; r >= 0; r--) {
           if (cl[r] === d) avail++;
@@ -601,6 +654,25 @@
   let roundOverElapsed = 0;
   let battlePushTimer = 6.2;
   let battlePushInterval = 6.2;
+  // ORDER mode
+  let orderTargets = [0, 1];
+  const ORDER_GOAL = 5;
+  let orderFlash = 0;
+  // SWAP mode
+  const SWAP_INTERVAL = 12.0;
+  let swapTimer = SWAP_INTERVAL;
+  let swapFlash = 0;
+  let lastSwapTick = 4;
+  // ELIM mode
+  let elimWaveInterval = 15.0;
+  let elimWaveTimer = 15.0;
+  let elimWaveNum = 1;
+  let lastElimTick = 4;
+  // COOP mode
+  const COOP_COLUMNS = 7;
+  let coopBoard = null;
+  let coopRoundWins = 0;
+  let coopLastRect = null;
   let lastWinner = null;
   let pendingHandicap = null;
   let pendingHandicapSlot = null;
@@ -722,8 +794,108 @@
     cand.deviceName = '';
   }
 
+  function pickOrderTargets(exclude = []) {
+    const pool = DISHES.map(d => d.id).filter(id => !exclude.includes(id));
+    shuffleArray(pool);
+    return pool;
+  }
+
+  function ensureOrderDishes(board) {
+    if (!board || currentMode().id !== 'ORDER') return;
+    const counts = countDishes(board.cols, board.held);
+    let added = false;
+    orderTargets.forEach(targetDish => {
+      if (counts[targetDish] < 3) {
+        const miss = 3 - counts[targetDish];
+        for (let k = 0; k < miss; k++) {
+          const shortCols = [];
+          const minH = Math.min(...board.cols.map(c => c.length));
+          for (let c = 0; c < COLUMNS; c++) if (board.cols[c].length === minH) shortCols.push(c);
+          const col = shortCols[Math.floor(Math.random() * shortCols.length)];
+          board.cols[col].unshift(targetDish);
+          counts[targetDish]++;
+          added = true;
+        }
+      }
+    });
+    if (added) repairBattleDeadlock(board);
+  }
+
+  function refillBoardForMode(board) {
+    const nextSeed = Math.floor(Math.random() * 10000000) + 1;
+    const trios = currentMode().id === 'ORDER' ? 9 : 8;
+    const maxH = currentMode().id === 'ORDER' ? 8 : 7;
+    board.cols = generateSolvableBoard(nextSeed, trios, maxH, 5, COLUMNS);
+    board.held = [];
+    board.deadlocked = false;
+    board.flash = 0.25;
+    board.flashColor = C.sage;
+    if (currentMode().id === 'ORDER') ensureOrderDishes(board);
+    board.texts.push({ x: 0.5, y: 0.45, vy: -0.14, text: 'NEUES BRETT!', color: C.highlightGold, life: 0.9, maxLife: 0.9 });
+  }
+
+  function rotateBoardsRight() {
+    const alive = activeBoards.filter(b => !b.eliminated && !b.finished);
+    if (alive.length < 2) return;
+    const saved = alive.map(b => ({
+      cols: b.cols,
+      held: b.held,
+      deadlocked: b.deadlocked
+    }));
+    for (let i = 0; i < alive.length; i++) {
+      const prev = saved[(i - 1 + alive.length) % alive.length];
+      const b = alive[i];
+      b.cols = prev.cols;
+      b.held = prev.held;
+      b.deadlocked = prev.deadlocked;
+      b.flash = 0.35;
+      b.flashColor = C.dustyBlueLight;
+      b.shake = 0.22;
+      b.texts.push({ x: 0.5, y: 0.38, vy: -0.12, text: 'TAUSCH! →', color: C.highlightGold, life: 1.05, maxLife: 1.05 });
+    }
+    swapFlash = 0.65;
+    sfx.boing();
+  }
+
+  function resolveElimWave() {
+    const alive = activeBoards.filter(b => !b.eliminated);
+    if (alive.length <= 1) {
+      if (alive[0]) triggerRoundWin(alive[0].slot);
+      return;
+    }
+    const minTrios = Math.min(...alive.map(b => b.waveTrios));
+    let losers = alive.filter(b => b.waveTrios === minTrios);
+    if (losers.length > 1) {
+      const minScore = Math.min(...losers.map(b => b.score));
+      losers = losers.filter(b => b.score === minScore);
+    }
+    const victim = losers[Math.floor(Math.random() * losers.length)];
+    victim.eliminated = true;
+    victim.held = [];
+    victim.shake = 0.45;
+    victim.flash = 0.45;
+    victim.flashColor = C.terracotta;
+    victim.texts.push({ x: 0.5, y: 0.45, vy: -0.08, text: 'VERBRANNT!', color: '#FFAB91', life: 1.4, maxLife: 1.4 });
+    sfx.eliminated();
+
+    const remaining = activeBoards.filter(b => !b.eliminated);
+    if (remaining.length <= 1) {
+      triggerRoundWin((remaining[0] || alive[0]).slot);
+    } else {
+      elimWaveNum += 1;
+      elimWaveInterval = Math.max(10.0, 15.0 - (elimWaveNum - 1) * 1.5);
+      elimWaveTimer = elimWaveInterval;
+      lastElimTick = 4;
+      remaining.forEach(b => {
+        b.waveTrios = 0;
+        b.texts.push({ x: 0.5, y: 0.25, vy: -0.1, text: `WELLE ${elimWaveNum}!`, color: C.ochre, life: 1.1, maxLife: 1.1 });
+      });
+    }
+  }
+
   function startNewMatch() {
     slots.forEach(s => { s.roundWins = 0; s.handicapLevel = 0; s.stats = emptyStats(); });
+    coopRoundWins = 0;
     matchAwards = [];
     roundNumber = 1;
     lastWinner = null;
@@ -740,19 +912,117 @@
       : slots.filter(s => s.kind !== 'EMPTY');
 
     currentSeed = Math.floor(Math.random() * 10000000) + 1;
-    currentTrioCount = (mode === 'RACE' || mode === 'CHAOS') ? 8 : (mode === 'BATTLE' ? 5 : Math.min(14, 6 + soloLevel));
     currentVariety = mode === 'SOLO' && soloLevel <= 2 ? 4 : 5;
-    currentMaxH = mode === 'BATTLE' ? 5 : 7;
 
-    const initialCols = generateSolvableBoard(currentSeed, currentTrioCount, currentMaxH, currentVariety);
+    if (mode === 'COOP') {
+      const trioCount = 10 + Math.max(0, chosen.length - 1) * 3;
+      const maxH = 8;
+      currentTrioCount = trioCount;
+      currentMaxH = maxH;
+      coopBoard = {
+        cols: generateSolvableBoard(currentSeed, trioCount, maxH, 5, COOP_COLUMNS),
+        held: [],
+        stun: 0,
+        shake: 0,
+        flash: 0,
+        flashColor: C.ochre,
+        combo: 0,
+        comboTimer: 0,
+        errorStreak: 0,
+        deadlocked: false,
+        finished: false,
+        triosDone: 0,
+        particles: [],
+        texts: [],
+        shots: []
+      };
+      activeBoards = chosen.map((slot, i) => ({
+        slot,
+        cols: [],
+        cursor: Math.min(COOP_COLUMNS - 1, Math.floor(((i + 0.5) / chosen.length) * COOP_COLUMNS)),
+        held: [],
+        handicap: null,
+        handicapStreak: 0,
+        stun: 0,
+        shake: 0,
+        flash: 0,
+        flashColor: C.ochre,
+        penalty: 0,
+        boosterCharge: 0,
+        heldBooster: null,
+        invertTimer: 0,
+        soyTimer: 0,
+        frozenCol: -1,
+        frozenTimer: 0,
+        mirrorTimer: 0,
+        mysteryTimer: 0,
+        bobaTimer: 0,
+        bobaBlobs: [],
+        slipTimer: 0,
+        slipCharges: 0,
+        catPawTimer: 0,
+        catPawMax: 0.75,
+        catPawCols: [0, 1],
+        botBoosterDelay: 0,
+        pushOffset: 0,
+        score: 0,
+        ordersDone: 0,
+        waveTrios: 0,
+        combo: 0,
+        comboTimer: 0,
+        errorStreak: 0,
+        eliminated: false,
+        finished: false,
+        deadlocked: false,
+        botCooldown: 0.45 + slot.index * 0.15,
+        botDeadlockTimer: 0,
+        particles: [],
+        texts: [],
+        shots: [],
+        charMood: 'idle',
+        charMoodTimer: 0,
+        quipText: '',
+        quipKind: '',
+        quipTimer: 0,
+        quipMax: 2.0
+      }));
+      countdownTimer = COUNTDOWN_DURATION;
+      countdownNum = 3;
+      lastCountdownTick = 4;
+      phase = 'COUNTDOWN';
+      return;
+    }
+
+    coopBoard = null;
+    currentTrioCount = (mode === 'RACE' || mode === 'CHAOS' || mode === 'SWAP' || mode === 'ELIM') ? 8 : (mode === 'ORDER' ? 9 : (mode === 'BATTLE' ? 5 : Math.min(14, 6 + soloLevel)));
+    currentMaxH = mode === 'BATTLE' ? 5 : (mode === 'ORDER' ? 8 : 7);
+
+    if (mode === 'ORDER') {
+      const picks = pickOrderTargets();
+      orderTargets = [picks[0], picks[1]];
+      orderFlash = 0;
+    }
+    if (mode === 'SWAP') {
+      swapTimer = SWAP_INTERVAL;
+      swapFlash = 0;
+      lastSwapTick = 4;
+    }
+    if (mode === 'ELIM') {
+      elimWaveNum = 1;
+      elimWaveInterval = 15.0;
+      elimWaveTimer = elimWaveInterval;
+      lastElimTick = 4;
+    }
+
+    const initialCols = generateSolvableBoard(currentSeed, currentTrioCount, currentMaxH, currentVariety, COLUMNS);
     activeBoards = chosen.map(slot => {
-      const h = (mode !== 'SOLO' && pendingHandicapSlot === slot) ? pendingHandicap : null;
+      const h = (mode !== 'SOLO' && mode !== 'COOP' && pendingHandicapSlot === slot) ? pendingHandicap : null;
       const streak = h ? Math.max(1, pendingHandicapStreak) : 0;
       let cols = initialCols.map(c => c.slice());
       if (h && h.id === 'EXTRA_TRIO') {
-        if (mode === 'RACE' || mode === 'CHAOS') {
+        if (mode === 'RACE' || mode === 'CHAOS' || mode === 'SWAP') {
           const extra = handicapExtraTrios(streak);
-          cols = generateSolvableBoard(currentSeed, currentTrioCount + extra, currentMaxH + extra, currentVariety).map(c => c.slice());
+          cols = generateSolvableBoard(currentSeed, currentTrioCount + extra, currentMaxH + extra, currentVariety, COLUMNS).map(c => c.slice());
         } else if (mode === 'BATTLE') {
           const rows = handicapExtraRows(streak);
           for (let r = 0; r < rows; r++) {
@@ -794,6 +1064,8 @@
         botBoosterDelay: 0,
         pushOffset: 0,
         score: 0,
+        ordersDone: 0,
+        waveTrios: 0,
         combo: 0,
         comboTimer: 0,
         errorStreak: 0,
@@ -814,6 +1086,10 @@
       };
     });
 
+    if (mode === 'ORDER') {
+      activeBoards.forEach(b => ensureOrderDishes(b));
+    }
+
     battlePushInterval = 6.2;
     battlePushTimer = battlePushInterval;
     countdownTimer = COUNTDOWN_DURATION;
@@ -823,11 +1099,24 @@
   }
 
   function resetPlayerBoard(board) {
-    if (!board || board.eliminated || board.finished) return;
     const mode = currentMode().id;
-    const isExtraTrioRace = (mode === 'RACE' || mode === 'CHAOS') && board.handicap && board.handicap.id === 'EXTRA_TRIO';
+    if (mode === 'COOP' && coopBoard && !coopBoard.finished) {
+      coopBoard.cols = generateSolvableBoard(currentSeed, currentTrioCount, currentMaxH, 5, COOP_COLUMNS);
+      coopBoard.held = [];
+      coopBoard.stun = 0;
+      coopBoard.shake = 0;
+      coopBoard.combo = 0;
+      coopBoard.comboTimer = 0;
+      coopBoard.errorStreak = 0;
+      coopBoard.deadlocked = false;
+      coopBoard.texts.push({ x: 0.5, y: 0.45, vy: -0.14, text: 'TEAM-NEUSTART!', color: C.beige, life: 0.9, maxLife: 0.9 });
+      sfx.ui();
+      return;
+    }
+    if (!board || board.eliminated || board.finished) return;
+    const isExtraTrioRace = (mode === 'RACE' || mode === 'CHAOS' || mode === 'SWAP') && board.handicap && board.handicap.id === 'EXTRA_TRIO';
     const extra = isExtraTrioRace ? handicapExtraTrios(board.handicapStreak) : 0;
-    board.cols = generateSolvableBoard(currentSeed, currentTrioCount + extra, currentMaxH + extra, currentVariety);
+    board.cols = generateSolvableBoard(currentSeed, currentTrioCount + extra, currentMaxH + extra, currentVariety, COLUMNS);
     board.held = [];
     board.cursor = 2;
     board.stun = 0;
@@ -851,6 +1140,7 @@
     board.charMood = 'idle';
     board.charMoodTimer = 0;
     board.quipTimer = 0;
+    if (mode === 'ORDER') ensureOrderDishes(board);
     board.texts.push({ x: 0.5, y: 0.45, vy: -0.14, text: 'NEUSTART!', color: C.beige, life: 0.8, maxLife: 0.8 });
     sfx.ui();
   }
@@ -1001,19 +1291,101 @@
 
   function moveCursor(board, delta) {
     if (!board || board.eliminated || board.finished) return;
+    const maxCols = currentMode().id === 'COOP' ? COOP_COLUMNS : COLUMNS;
     let effDelta = delta;
     if (board.slot.kind === 'HUMAN') {
       if (board.invertTimer > 0) effDelta = -effDelta;
       if (board.mirrorTimer > 0) effDelta = -effDelta;
     }
-    const next = Math.max(0, Math.min(COLUMNS - 1, board.cursor + effDelta));
+    const next = Math.max(0, Math.min(maxCols - 1, board.cursor + effDelta));
     if (next !== board.cursor) {
       board.cursor = next;
       if (board.slot.kind === 'HUMAN') sfx.move();
     }
   }
 
+  function shootCoopColumn(playerBoard) {
+    if (!coopBoard || coopBoard.stun > 0 || coopBoard.finished) return;
+    const col = playerBoard.cursor;
+    const list = coopBoard.cols[col];
+    if (!list || !list.length) return;
+    const row = list.length - 1;
+    const dish = list[row];
+    const target = coopBoard.held.length ? coopBoard.held[0].dish : null;
+    const nx = (col + 0.5) / COOP_COLUMNS;
+    const ny = Math.max(0.08, Math.min(0.92, (row + 0.5) / DANGER_ROWS));
+
+    if (target === null || dish === target) {
+      list.pop();
+      coopBoard.held.push({ col, row, dish, by: playerBoard.slot });
+      coopBoard.shots.push({ col, dish, fromY: 0.96, toY: ny, p: 0 });
+      if (coopBoard.held.length < 3) {
+        playerBoard.charMood = 'pick';
+        playerBoard.charMoodTimer = 0.28;
+        sfx.chain(coopBoard.held.length);
+        spawnSparks(coopBoard, nx, ny, DISHES[dish].border, 6, false);
+      } else {
+        coopBoard.held = [];
+        coopBoard.errorStreak = 0;
+        coopBoard.triosDone += 1;
+        coopBoard.combo = coopBoard.comboTimer > 0 ? coopBoard.combo + 1 : 1;
+        coopBoard.comboTimer = 3.6;
+        playerBoard.slot.stats.trios += 1;
+        playerBoard.slot.stats.maxCombo = Math.max(playerBoard.slot.stats.maxCombo, coopBoard.combo);
+        activeBoards.forEach(pb => { pb.charMood = 'happy'; pb.charMoodTimer = 0.72; });
+        if (coopBoard.combo >= 2 || Math.random() < 0.4) {
+          triggerQuip(playerBoard, 'trio', 1.8, coopBoard.combo >= 2);
+        }
+        const pts = 300 * coopBoard.combo;
+        playerBoard.score += pts;
+        coopBoard.flash = 0.24;
+        coopBoard.flashColor = C.ochre;
+        spawnSparks(coopBoard, nx, ny, DISHES[dish].bg, 16, true);
+        coopBoard.texts.push({ x: nx, y: ny - 0.04, vy: -0.2, text: coopBoard.combo > 1 ? `TEAM +${pts} x${coopBoard.combo}` : `TEAM +${pts}`, color: C.highlightGold, life: 0.95, maxLife: 0.95 });
+        sfx.trio(coopBoard.combo);
+
+        const left = coopBoard.cols.reduce((s, c) => s + c.length, 0);
+        if (left === 0) {
+          coopBoard.finished = true;
+          activeBoards.forEach(pb => { pb.finished = true; });
+          triggerRoundWin(playerBoard.slot);
+        } else {
+          const wasDead = coopBoard.deadlocked;
+          coopBoard.deadlocked = isDeadlocked(coopBoard);
+          if (coopBoard.deadlocked && !wasDead) {
+            playerBoard.slot.stats.deadlocks += 1;
+            triggerQuip(playerBoard, 'deadlock', 2.4, true);
+          }
+        }
+      }
+    } else {
+      const sorted = coopBoard.held.slice().sort((a, b) => a.col - b.col || a.row - b.row);
+      sorted.forEach(h => coopBoard.cols[h.col].splice(Math.min(h.row, coopBoard.cols[h.col].length), 0, h.dish));
+      coopBoard.held = [];
+      coopBoard.combo = 0;
+      coopBoard.comboTimer = 0;
+      coopBoard.errorStreak += 1;
+      playerBoard.slot.stats.mistakes += 1;
+      playerBoard.slot.stats.maxErrorStreak = Math.max(playerBoard.slot.stats.maxErrorStreak, coopBoard.errorStreak);
+      coopBoard.stun = 0.65;
+      activeBoards.forEach(pb => { pb.charMood = 'hurt'; pb.charMoodTimer = 0.65; });
+      coopBoard.shake = SHAKE_DURATION;
+      coopBoard.flash = 0.34;
+      coopBoard.flashColor = C.terracotta;
+      triggerQuip(playerBoard, 'error', 1.9, true);
+      coopBoard.texts.push({ x: 0.5, y: 0.48, vy: -0.1, text: `${playerBoard.slot.label}: FALSCH!`, color: C.beige, life: 0.9, maxLife: 0.9 });
+      sfx.error();
+      const wasDead = coopBoard.deadlocked;
+      coopBoard.deadlocked = isDeadlocked(coopBoard);
+      if (coopBoard.deadlocked && !wasDead) {
+        playerBoard.slot.stats.deadlocks += 1;
+      }
+    }
+  }
+
   function shootColumn(board) {
+    const mode = currentMode().id;
+    if (mode === 'COOP') { shootCoopColumn(board); return; }
     if (!board || board.stun > 0 || board.eliminated || board.finished) return;
     const col = board.cursor;
     if (board.frozenTimer > 0 && col === board.frozenCol) {
@@ -1029,7 +1401,6 @@
     const target = board.held.length ? board.held[0].dish : null;
     const nx = (col + 0.5) / COLUMNS;
     const ny = Math.max(0.08, Math.min(0.92, (row + 0.5) / DANGER_ROWS));
-    const mode = currentMode().id;
 
     if (target === null || dish === target) {
       if (board.slipTimer > 0 && board.slipCharges > 0) {
@@ -1064,6 +1435,48 @@
         if (board.combo >= 2 || Math.random() < 0.38) {
           triggerQuip(board, 'trio', 1.7, board.combo >= 2);
         }
+
+        if (mode === 'ORDER') {
+          const orderSlot = orderTargets.indexOf(dish);
+          if (orderSlot >= 0) {
+            board.ordersDone += 1;
+            const pts = 500 * board.combo;
+            board.score += pts;
+            board.flash = 0.32;
+            board.flashColor = C.highlightGold;
+            spawnSparks(board, nx, ny, C.highlightGold, 18, true);
+            board.texts.push({ x: nx, y: ny - 0.04, vy: -0.2, text: `BON! ${board.ordersDone}/${ORDER_GOAL}`, color: C.highlightGold, life: 1.05, maxLife: 1.05 });
+            sfx.trio(board.combo + 1);
+            orderFlash = 0.5;
+            // Replace fulfilled order with a new dish different from the other active order
+            const other = orderTargets[1 - orderSlot];
+            const nextPool = pickOrderTargets([other, dish]);
+            orderTargets[orderSlot] = nextPool.length ? nextPool[0] : ((dish + 1) % DISHES.length);
+            if (board.ordersDone >= ORDER_GOAL) {
+              board.finished = true;
+              triggerQuip(board, 'win', 2.2, true);
+              triggerRoundWin(board.slot);
+              return;
+            }
+          } else {
+            board.score += 100;
+            board.flash = 0.16;
+            board.flashColor = C.dustyBlueLight;
+            spawnSparks(board, nx, ny, DISHES[dish].bg, 10, true);
+            board.texts.push({ x: nx, y: ny - 0.04, vy: -0.18, text: 'FREIGEGRABEN', color: C.beigeMuted, life: 0.75, maxLife: 0.75 });
+            sfx.trio(1);
+          }
+          const left = board.cols.reduce((s, c) => s + c.length, 0);
+          if (left === 0) refillBoardForMode(board);
+          else {
+            activeBoards.forEach(ob => { if (!ob.eliminated && !ob.finished) ensureOrderDishes(ob); });
+            board.deadlocked = isDeadlocked(board);
+            if (board.deadlocked) repairBattleDeadlock(board);
+            board.deadlocked = false;
+          }
+          return;
+        }
+
         const pts = 300 * board.combo;
         board.score += pts;
         board.flash = 0.24;
@@ -1071,6 +1484,17 @@
         spawnSparks(board, nx, ny, DISHES[dish].bg, 14, true);
         board.texts.push({ x: nx, y: ny - 0.04, vy: -0.2, text: board.combo > 1 ? `+${pts} x${board.combo}` : `+${pts}`, color: C.highlightGold, life: 0.85, maxLife: 0.85 });
         sfx.trio(board.combo);
+
+        if (mode === 'ELIM') {
+          board.waveTrios += 1;
+          const left = board.cols.reduce((s, c) => s + c.length, 0);
+          if (left === 0) refillBoardForMode(board);
+          else {
+            if (isDeadlocked(board)) repairBattleDeadlock(board);
+            board.deadlocked = false;
+          }
+          return;
+        }
 
         if (mode === 'BATTLE') {
           repairBattleDeadlock(board);
@@ -1120,7 +1544,7 @@
       triggerQuip(board, 'error', 1.9, board.errorStreak >= 3);
       board.texts.push({ x: 0.5, y: 0.48, vy: -0.1, text: board.errorStreak >= 3 ? 'WASABI-ALARM!' : 'FALSCH!', color: board.errorStreak >= 3 ? '#C5E1A5' : C.beige, life: 0.85, maxLife: 0.85 });
       if (board.slot.kind === 'HUMAN') sfx.error();
-      if (mode !== 'BATTLE') {
+      if (mode !== 'BATTLE' && mode !== 'ELIM' && mode !== 'ORDER') {
         const wasDead = board.deadlocked;
         board.deadlocked = isDeadlocked(board);
         if (board.deadlocked && !wasDead) {
@@ -1166,6 +1590,21 @@
     const winBoard = activeBoards.find(b => b.slot === winnerSlot);
     if (winBoard) triggerQuip(winBoard, 'win', 2.2, true);
     sfx.victory();
+    if (currentMode().id === 'COOP') {
+      pendingHandicap = null;
+      pendingHandicapSlot = null;
+      pendingHandicapStreak = 0;
+      coopRoundWins += 1;
+      activeBoards.forEach(pb => { pb.slot.roundWins = coopRoundWins; });
+      if (coopRoundWins >= roundsToWin) {
+        const participants = slots.filter(s => s.kind !== 'EMPTY');
+        matchAwards = computeMatchAwards(participants, winnerSlot);
+        phase = 'MATCH_OVER';
+      } else {
+        phase = 'ROUND_OVER';
+      }
+      return;
+    }
     if (currentMode().id === 'SOLO') {
       pendingHandicap = null;
       pendingHandicapSlot = null;
@@ -1269,9 +1708,11 @@
       if (action === 'START' || action === 'BACK') { prevPhase = phase; pauseIdx = 0; phase = 'PAUSED'; sfx.ui(); return; }
       const board = activeBoards.find(b => b.slot.kind === 'HUMAN' && b.slot.deviceId === deviceId);
       if (!board) return;
-      const canReset = currentMode().id !== 'BATTLE';
+      const modeId = currentMode().id;
+      const canReset = modeId !== 'BATTLE' && modeId !== 'ELIM';
       if (canReset && action === 'Y') { resetPlayerBoard(board); return; }
-      if (canReset && board.deadlocked && action === 'CONFIRM') { resetPlayerBoard(board); return; }
+      if (modeId === 'COOP' && coopBoard && coopBoard.deadlocked && action === 'CONFIRM') { resetPlayerBoard(board); return; }
+      if (canReset && modeId !== 'COOP' && board.deadlocked && action === 'CONFIRM') { resetPlayerBoard(board); return; }
       if (action === 'LEFT') moveCursor(board, -1);
       else if (action === 'RIGHT') moveCursor(board, 1);
       else if (action === 'CONFIRM') shootColumn(board);
@@ -1390,12 +1831,23 @@
     }
 
     if (phase === 'PLAYING') {
-      const p1 = lastBoardRects.find(r => r.board.slot.kind === 'HUMAN');
-      if (p1 && mx >= p1.gridLeft && mx <= p1.gridLeft + p1.gridW && my >= p1.playTop && my <= p1.playBottom) {
-        const rawCol = Math.floor((mx - p1.gridLeft) / p1.tileSize);
-        if (rawCol >= 0 && rawCol < COLUMNS) {
-          p1.board.cursor = p1.board.mirrorTimer > 0 ? (COLUMNS - 1 - rawCol) : rawCol;
-          shootColumn(p1.board);
+      if (currentMode().id === 'COOP' && coopLastRect && coopBoard) {
+        const p1 = activeBoards.find(b => b.slot.kind === 'HUMAN');
+        if (p1 && mx >= coopLastRect.gridLeft && mx <= coopLastRect.gridLeft + coopLastRect.gridW && my >= coopLastRect.playTop && my <= coopLastRect.playBottom) {
+          const rawCol = Math.floor((mx - coopLastRect.gridLeft) / coopLastRect.tileSize);
+          if (rawCol >= 0 && rawCol < COOP_COLUMNS) {
+            p1.cursor = rawCol;
+            shootColumn(p1);
+          }
+        }
+      } else {
+        const p1 = lastBoardRects.find(r => r.board.slot.kind === 'HUMAN');
+        if (p1 && mx >= p1.gridLeft && mx <= p1.gridLeft + p1.gridW && my >= p1.playTop && my <= p1.playBottom) {
+          const rawCol = Math.floor((mx - p1.gridLeft) / p1.tileSize);
+          if (rawCol >= 0 && rawCol < COLUMNS) {
+            p1.board.cursor = p1.board.mirrorTimer > 0 ? (COLUMNS - 1 - rawCol) : rawCol;
+            shootColumn(p1.board);
+          }
         }
       }
     } else if (phase === 'TITLE' || phase === 'MATCH_OVER') {
@@ -1419,14 +1871,63 @@
 
   // --- Bot AI ---
   function updateBot(b, dt) {
-    if (!b.slot.kind.startsWith('BOT') || b.stun > 0 || b.eliminated || b.finished) return;
-    if (currentMode().id !== 'BATTLE' && b.deadlocked) {
+    const modeId = currentMode().id;
+    if (!b.slot.kind.startsWith('BOT') || b.eliminated || b.finished) return;
+    if (modeId === 'COOP') {
+      if (!coopBoard || coopBoard.stun > 0 || coopBoard.finished) return;
+      if (coopBoard.deadlocked) {
+        b.botDeadlockTimer += dt;
+        if (b.botDeadlockTimer >= 1.2) resetPlayerBoard(b);
+        return;
+      }
+      b.botDeadlockTimer = 0;
+      b.botCooldown -= dt;
+      if (b.botCooldown > 0) return;
+
+      const isMed = b.slot.kind === 'BOT_MEDIUM';
+      const playable = [];
+      for (let c = 0; c < COOP_COLUMNS; c++) if (coopBoard.cols[c].length) playable.push(c);
+      if (!playable.length) return;
+
+      const target = coopBoard.held.length ? coopBoard.held[0].dish : null;
+      let targetCol = b.cursor;
+      if (target !== null) {
+        const matches = playable.filter(c => {
+          const cl = coopBoard.cols[c];
+          return cl[cl.length - 1] === target;
+        });
+        targetCol = matches.length
+          ? matches.sort((a, z) => Math.abs(a - b.cursor) - Math.abs(z - b.cursor))[0]
+          : playable[Math.floor(Math.random() * playable.length)];
+        // If no matching tile is exposed right now, don't blindly sabotage the team!
+        if (!matches.length) { b.botCooldown = 0.25; return; }
+      } else {
+        let found = -1;
+        for (let d = 0; d < DISHES.length; d++) {
+          let cnt = 0, fc = -1;
+          for (const c of playable) {
+            for (let r = coopBoard.cols[c].length - 1; r >= 0; r--) {
+              if (coopBoard.cols[c][r] === d) { cnt++; if (fc < 0) fc = c; } else break;
+            }
+          }
+          if (cnt >= 3) { found = fc; break; }
+        }
+        targetCol = found >= 0 ? found : playable[Math.floor(Math.random() * playable.length)];
+      }
+      if (b.cursor < targetCol) { moveCursor(b, 1); b.botCooldown = isMed ? 0.22 : 0.36; }
+      else if (b.cursor > targetCol) { moveCursor(b, -1); b.botCooldown = isMed ? 0.22 : 0.36; }
+      else { shootColumn(b); b.botCooldown = isMed ? 0.42 : 0.65; }
+      return;
+    }
+
+    if (b.stun > 0) return;
+    if (modeId !== 'BATTLE' && modeId !== 'ELIM' && modeId !== 'ORDER' && b.deadlocked) {
       b.botDeadlockTimer += dt;
       if (b.botDeadlockTimer >= 1.1) resetPlayerBoard(b);
       return;
     }
     b.botDeadlockTimer = 0;
-    if (currentMode().id === 'CHAOS' && b.heldBooster) {
+    if (modeId === 'CHAOS' && b.heldBooster) {
       b.botBoosterDelay -= dt;
       if (b.botBoosterDelay <= 0) activateBooster(b);
     }
@@ -1451,14 +1952,28 @@
         : playable[Math.floor(Math.random() * playable.length)];
     } else {
       let found = -1;
-      for (let d = 0; d < DISHES.length; d++) {
-        let cnt = 0, fc = -1;
-        for (const c of playable) {
-          for (let r = b.cols[c].length - 1; r >= 0; r--) {
-            if (b.cols[c][r] === d) { cnt++; if (fc < 0) fc = c; } else break;
+      // In ORDER mode, prefer an immediately available trio matching an active order
+      if (modeId === 'ORDER') {
+        for (const d of orderTargets) {
+          let cnt = 0, fc = -1;
+          for (const c of playable) {
+            for (let r = b.cols[c].length - 1; r >= 0; r--) {
+              if (b.cols[c][r] === d) { cnt++; if (fc < 0) fc = c; } else break;
+            }
           }
+          if (cnt >= 3) { found = fc; break; }
         }
-        if (cnt >= 3) { found = fc; break; }
+      }
+      if (found < 0) {
+        for (let d = 0; d < DISHES.length; d++) {
+          let cnt = 0, fc = -1;
+          for (const c of playable) {
+            for (let r = b.cols[c].length - 1; r >= 0; r--) {
+              if (b.cols[c][r] === d) { cnt++; if (fc < 0) fc = c; } else break;
+            }
+          }
+          if (cnt >= 3) { found = fc; break; }
+        }
       }
       targetCol = found >= 0 ? found : playable.slice().sort((a, z) => b.cols[z].length - b.cols[a].length)[0];
     }
@@ -1902,24 +2417,89 @@
     uiHitBoxes.push({ x: bx, y: by, w: bw, h: bh, onClick: () => onAction('kbd', 'TASTATUR', 'CONFIRM') });
   }
 
+  function drawWrappedText(text, cx, startY, maxWidth, lineHeight, maxLines = 2) {
+    const words = text.split(' ');
+    const lines = [];
+    let current = '';
+    for (const w of words) {
+      const test = current ? `${current} ${w}` : w;
+      if (ctx.measureText(test).width > maxWidth && current) {
+        lines.push(current);
+        current = w;
+        if (lines.length === maxLines - 1) break;
+      } else {
+        current = test;
+      }
+    }
+    if (current) lines.push(current);
+    // Append any remaining words onto the last line if truncated
+    const usedWords = lines.join(' ').split(' ').filter(Boolean).length;
+    if (usedWords < words.length && lines.length > 0) {
+      lines[lines.length - 1] = lines[lines.length - 1] + ' ' + words.slice(usedWords).join(' ');
+    }
+    lines.forEach((ln, idx) => {
+      ctx.fillText(ln, cx, startY + idx * lineHeight, maxWidth);
+    });
+  }
+
   function drawLobby(w, h) {
     drawBg(w, h, 0.46);
     ctx.textAlign = 'center';
-    ctx.fillStyle = C.beige; ctx.font = `bold ${h * 0.056}px sans-serif`;
-    ctx.fillText('CHARAKTERWAHL & LOBBY', w * 0.5, h * 0.082);
+    ctx.fillStyle = C.beige; ctx.font = `bold ${h * 0.05}px sans-serif`;
+    ctx.fillText('CHARAKTERWAHL & LOBBY', w * 0.5, h * 0.07);
 
-    const mw = w * 0.66, mh = h * 0.115, mx0 = (w - mw) / 2, my0 = h * 0.108;
-    drawComicPanel(mx0, my0, mw, mh, h * 0.018, 'rgba(42,47,53,0.93)', C.ochre, 6, 3);
-    ctx.fillStyle = C.ochre; ctx.font = `bold ${h * 0.038}px sans-serif`;
-    const goal = currentMode().id === 'SOLO' ? `   ·   LEVEL ${soloLevel}` : `   ·   ZIEL: ${roundsToWin} SIEGE`;
-    ctx.fillText(`${currentMode().title}${goal}`, w * 0.5, my0 + mh * 0.48);
-    ctx.fillStyle = C.beige; ctx.font = `${h * 0.022}px sans-serif`;
-    ctx.fillText(currentMode().id === 'SOLO' ? 'Y = Modus wechseln · ▲/▼ = Level' : 'Y = Modus wechseln · ▲/▼ = 5 / 7 / 9 Siege', w * 0.5, my0 + mh * 0.84);
-    uiHitBoxes.push({ x: mx0, y: my0, w: mw, h: mh, onClick: () => onAction('kbd', 'TASTATUR', 'Y') });
+    const mw = w * 0.78, mh = h * 0.168, mx0 = (w - mw) / 2, my0 = h * 0.092;
+    drawComicPanel(mx0, my0, mw, mh, h * 0.02, 'rgba(42,47,53,0.95)', C.ochre, 6, 3);
+
+    // Subtle colored top accent bar
+    ctx.fillStyle = C.dustyBlue;
+    roundRect(mx0 + 10, my0 + 8, mw - 20, h * 0.008, 4); ctx.fill();
+
+    // Left / Right mode arrows
+    const arrowW = mw * 0.09;
+    ctx.fillStyle = C.ochre; ctx.font = `bold ${h * 0.044}px sans-serif`;
+    ctx.fillText('◀', mx0 + arrowW * 0.5, my0 + mh * 0.44);
+    ctx.fillText('▶', mx0 + mw - arrowW * 0.5, my0 + mh * 0.44);
+
+    // Mode Title + Goal
+    const mode = currentMode();
+    const goal = mode.id === 'SOLO' ? `   ·   LEVEL ${soloLevel}` : `   ·   ZIEL: ${roundsToWin} SIEGE`;
+    ctx.fillStyle = C.ochre; ctx.font = `bold ${h * 0.036}px sans-serif`;
+    ctx.fillText(`${mode.title}${goal}`, w * 0.5, my0 + mh * 0.34, mw - arrowW * 2 - 20);
+
+    // Mode Subtitle
+    ctx.fillStyle = C.paperLight; ctx.font = `bold ${h * 0.022}px sans-serif`;
+    ctx.fillText(mode.subtitle, w * 0.5, my0 + mh * 0.54, mw - arrowW * 2 - 20);
+
+    // Mode Explanation (Description)
+    ctx.fillStyle = C.beigeMuted; ctx.font = `${h * 0.0195}px sans-serif`;
+    drawWrappedText(mode.description, w * 0.5, my0 + mh * 0.72, mw - arrowW * 2 - 12, h * 0.025, 2);
+
+    // Dots indicator for modes
+    const dotGap = Math.max(12, w * 0.014);
+    const dotStartX = w * 0.5 - ((MODES.length - 1) * dotGap) / 2;
+    const dotY = my0 + mh - h * 0.013;
+    MODES.forEach((m, idx) => {
+      const active = idx === modeIdx;
+      ctx.beginPath();
+      ctx.arc(dotStartX + idx * dotGap, dotY, active ? Math.max(4.5, h * 0.007) : Math.max(3, h * 0.0045), 0, Math.PI * 2);
+      ctx.fillStyle = active ? C.ochre : 'rgba(201,191,169,0.35)';
+      ctx.fill();
+    });
+
+    // Click left/right side of mode card to switch prev/next mode
+    uiHitBoxes.push({
+      x: mx0, y: my0, w: mw * 0.3, h: mh,
+      onClick: () => { modeIdx = (modeIdx - 1 + MODES.length) % MODES.length; sfx.move(); }
+    });
+    uiHitBoxes.push({
+      x: mx0 + mw * 0.3, y: my0, w: mw * 0.7, h: mh,
+      onClick: () => { modeIdx = (modeIdx + 1) % MODES.length; sfx.move(); }
+    });
 
     const marginX = w * 0.042, gap = w * 0.022;
     const sw = (w - marginX * 2 - gap * 3) / 4;
-    const st = h * 0.258, sh = h * 0.485;
+    const st = h * 0.285, sh = h * 0.468;
     slots.forEach((s, i) => {
       const sx = marginX + i * (sw + gap);
       const active = s.kind !== 'EMPTY';
@@ -1964,12 +2544,181 @@
       uiHitBoxes.push({ x: bx, y: by, w: bw, h: bh, onClick: () => startNewMatch() });
     }
 
-    ctx.fillStyle = C.beige; ctx.font = `${h * 0.021}px sans-serif`;
-    ctx.fillText('A: Beitreten  ·  ◀/▶ oder L1/R1: Charakter  ·  X: KI-Bot  ·  Y: Modus  ·  ▲/▼: Siege (min. 5)', w * 0.5, h * 0.938);
+    ctx.fillStyle = C.beige; ctx.font = `${h * 0.02}px sans-serif`;
+    ctx.fillText(
+      mode.id === 'SOLO'
+        ? 'A: Beitreten  ·  ◀/▶ Figur  ·  Y / Klick: Modus  ·  ▲/▼: Level'
+        : 'A: Beitreten  ·  ◀/▶ Figur  ·  X: KI-Bot  ·  Y / Klick: Modus  ·  ▲/▼: Siege (5/7/9)',
+      w * 0.5,
+      h * 0.938
+    );
+  }
+
+  function drawCoopBoard(w, h, topY, availH) {
+    if (!coopBoard) return;
+    const cb = coopBoard;
+    const stunFade = cb.stun > 0 ? Math.min(1, cb.stun / 0.25) : 0;
+    const sx = (cb.shake > 0 ? (Math.random() * 2 - 1) * (cb.shake / SHAKE_DURATION) * w * 0.015 : 0)
+      + (cb.stun > 0 ? Math.sin(animTime * 68) * w * 0.004 * stunFade : 0);
+    const sy = cb.stun > 0 ? Math.cos(animTime * 54) * h * 0.003 * stunFade : 0;
+
+    ctx.save();
+    ctx.translate(sx, sy);
+
+    // Side player badges (left = P1/P3, right = P2/P4)
+    const panelW = Math.min(w * 0.72, availH * 1.15);
+    const panelH = availH;
+    const px = (w - panelW) / 2;
+    const py = topY;
+
+    drawComicPanel(px, py, panelW, panelH, 16, 'rgba(42,47,53,0.94)', cb.finished ? C.ochre : C.sage, 7, 3.5);
+
+    // Header showing team members and remaining tiles
+    const hdrH = panelH * 0.115;
+    ctx.fillStyle = C.panelDark; roundRect(px + 6, py + 6, panelW - 12, hdrH - 6, 10); ctx.fill();
+    ctx.strokeStyle = C.ink; ctx.lineWidth = 2; ctx.stroke();
+
+    const avSize = Math.max(26, hdrH - 18);
+    let ax = px + 14;
+    activeBoards.forEach(pb => {
+      drawAnimatedAvatar(pb, ax, py + 10, avSize);
+      // Tiny label dot
+      ctx.fillStyle = pb.slot.accentColor;
+      roundRect(ax, py + 10 + avSize - 12, 24, 13, 4); ctx.fill();
+      ctx.strokeStyle = C.ink; ctx.lineWidth = 1.4; ctx.stroke();
+      ctx.fillStyle = C.paperLight; ctx.font = 'bold 9px sans-serif'; ctx.textAlign = 'center';
+      ctx.fillText(pb.slot.label, ax + 12, py + 10 + avSize - 2);
+      if (pb.quipTimer > 0 && pb.quipText) {
+        drawSpeechBubble(pb.quipText, ax + avSize * 0.5, py + 8, pb.quipKind, Math.min(1, pb.quipTimer / 0.35), px, px + panelW);
+      }
+      ax += avSize + 10;
+    });
+
+    const rest = cb.cols.reduce((s, c) => s + c.length, 0) + cb.held.length;
+    ctx.textAlign = 'center';
+    ctx.fillStyle = C.ochre;
+    ctx.font = `bold ${Math.max(14, hdrH * 0.30)}px sans-serif`;
+    ctx.fillText(`TEAM-SIEGE: ${coopRoundWins}/${roundsToWin}`, px + panelW * 0.62, py + hdrH * 0.58);
+
+    ctx.textAlign = 'right';
+    ctx.fillStyle = C.beige;
+    ctx.font = `bold ${Math.max(15, hdrH * 0.34)}px sans-serif`;
+    ctx.fillText(`${rest} ÜBRIG`, px + panelW - 18, py + hdrH * 0.58);
+
+    // Play grid (7 columns)
+    const playTop = py + hdrH + panelH * 0.02;
+    const shooterH = panelH * 0.19;
+    const playBottom = py + panelH - shooterH;
+    const playW = panelW * 0.92;
+    const playH = playBottom - playTop;
+    const tileSize = Math.min(playW / COOP_COLUMNS, playH / (DANGER_ROWS + 0.35));
+    const gridW = tileSize * COOP_COLUMNS;
+    const gridLeft = px + (panelW - gridW) / 2;
+    coopLastRect = { gridLeft, gridW, playTop, playBottom, tileSize };
+
+    // Column stripes + highlight any column hovered by a player
+    for (let c = 0; c < COOP_COLUMNS; c++) {
+      ctx.fillStyle = c % 2 === 0 ? 'rgba(237,226,204,0.06)' : 'rgba(21,23,26,0.12)';
+      ctx.fillRect(gridLeft + c * tileSize + 1, playTop, tileSize - 2, playH);
+    }
+    activeBoards.forEach(pb => {
+      ctx.fillStyle = pb.slot.accentColor + '33';
+      ctx.fillRect(gridLeft + pb.cursor * tileSize + 1, playTop, tileSize - 2, playH);
+    });
+
+    const target = cb.held.length ? cb.held[0].dish : null;
+    for (let c = 0; c < COOP_COLUMNS; c++) {
+      const list = cb.cols[c];
+      for (let r = 0; r < list.length; r++) {
+        const isBot = r === list.length - 1;
+        const hovered = isBot && activeBoards.some(pb => pb.cursor === c);
+        drawDishTile(list[r], gridLeft + c * tileSize, playTop + r * tileSize, tileSize, {
+          highlight: hovered && target === null,
+          match: isBot && target !== null && list[r] === target,
+          dimmed: isBot && target !== null && list[r] !== target
+        });
+      }
+    }
+
+    // Shots, particles, texts
+    cb.shots.forEach(s => {
+      const yPos = playTop + (s.fromY + (s.toY - s.fromY) * s.p) * playH;
+      drawDishTile(s.dish, gridLeft + s.col * tileSize + tileSize * 0.12, yPos, tileSize * 0.76, { highlight: true });
+    });
+    cb.particles.forEach(p => {
+      const a = Math.max(0, p.life / p.maxLife);
+      ctx.globalAlpha = a; ctx.fillStyle = p.color;
+      ctx.beginPath(); ctx.arc(gridLeft + p.x * gridW, playTop + p.y * playH, p.size * tileSize * (p.steam ? 1.4 - a * 0.4 : 1), 0, Math.PI * 2); ctx.fill();
+    });
+    ctx.globalAlpha = 1; ctx.textAlign = 'center';
+    cb.texts.forEach(t => {
+      ctx.globalAlpha = Math.max(0, t.life / t.maxLife);
+      ctx.font = `bold ${Math.max(13, tileSize * 0.44)}px sans-serif`;
+      ctx.fillStyle = C.ink; ctx.fillText(t.text, gridLeft + t.x * gridW + 2, playTop + t.y * playH + 2);
+      ctx.fillStyle = t.color; ctx.fillText(t.text, gridLeft + t.x * gridW, playTop + t.y * playH);
+    });
+    ctx.globalAlpha = 1;
+
+    // Draw each player's colored cursor indicator below the grid
+    const curY = playBottom + shooterH * 0.18;
+    const colOffsets = new Array(COOP_COLUMNS).fill(0);
+    activeBoards.forEach(pb => {
+      const idxInCol = colOffsets[pb.cursor]++;
+      const cx = gridLeft + (pb.cursor + 0.5) * tileSize;
+      const offX = (idxInCol - 0.0) * 18;
+      // Upward triangle pointer
+      ctx.fillStyle = pb.slot.accentColor;
+      ctx.strokeStyle = C.ink;
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(cx + offX, playBottom - 2);
+      ctx.lineTo(cx + offX - 9, playBottom + 14);
+      ctx.lineTo(cx + offX + 9, playBottom + 14);
+      ctx.closePath();
+      ctx.fill(); ctx.stroke();
+
+      // Player pill badge
+      const bw = 28, bh = 17;
+      ctx.fillStyle = pb.slot.accentColor;
+      roundRect(cx + offX - bw / 2, curY + idxInCol * 19, bw, bh, 5); ctx.fill();
+      ctx.strokeStyle = C.ink; ctx.lineWidth = 1.6; ctx.stroke();
+      ctx.fillStyle = C.paperLight; ctx.font = 'bold 11px sans-serif';
+      ctx.fillText(pb.slot.label, cx + offX, curY + idxInCol * 19 + 13);
+    });
+
+    // Shared 3-slot Team Tray centered at bottom
+    const tw = Math.min(panelW * 0.42, tileSize * 2.7), th = shooterH * 0.62;
+    const tx = px + (panelW - tw) / 2, ty = py + panelH - th - 10;
+    drawComicPanel(tx, ty, tw, th, 12, C.panel, cb.stun > 0 ? C.terracotta : C.ochre, 4, 2.8);
+    const ss = Math.min(th * 0.76, (tw - 28) / 3), sg = 8;
+    const stx = tx + (tw - (ss * 3 + sg * 2)) / 2, sty = ty + (th - ss) / 2;
+    for (let i = 0; i < 3; i++) {
+      const slotX = stx + i * (ss + sg);
+      if (i < cb.held.length) drawDishTile(cb.held[i].dish, slotX, sty, ss, { highlight: true });
+      else {
+        ctx.fillStyle = '#1D2024'; roundRect(slotX + 2, sty + 2, ss - 4, ss - 4, ss * 0.15); ctx.fill();
+        ctx.strokeStyle = C.beigeShadow; ctx.lineWidth = 1.4; ctx.stroke();
+      }
+    }
+
+    if (cb.stun > 0) {
+      ctx.fillStyle = 'rgba(184,90,74,0.14)';
+      roundRect(px, py, panelW, panelH, 16); ctx.fill();
+      ctx.strokeStyle = C.terracotta; ctx.lineWidth = 4; ctx.stroke();
+    } else if (cb.deadlocked && !cb.finished) {
+      drawComicPanel(px + panelW * 0.2, playTop + playH * 0.34, panelW * 0.6, playH * 0.28, 12, C.terracotta, C.ochre, 5, 3);
+      ctx.fillStyle = C.beige; ctx.font = `bold ${Math.max(18, panelW * 0.04)}px sans-serif`;
+      ctx.fillText('TEAM-SACKGASSE!', px + panelW / 2, playTop + playH * 0.46);
+      ctx.font = `${Math.max(13, panelW * 0.022)}px sans-serif`;
+      ctx.fillText('A / Y für Team-Neustart', px + panelW / 2, playTop + playH * 0.56);
+    }
+
+    ctx.restore();
   }
 
   function drawGameplay(w, h) {
     drawBg(w, h, 0.58);
+    const modeId = currentMode().id;
     const topH = h * 0.086;
     ctx.fillStyle = 'rgba(35,39,44,0.94)'; ctx.fillRect(0, 0, w, topH);
     ctx.strokeStyle = C.beigeMuted; ctx.lineWidth = 2.5;
@@ -1977,30 +2726,109 @@
     ctx.strokeStyle = C.ink; ctx.lineWidth = 2.5;
     ctx.beginPath(); ctx.moveTo(0, topH + 1); ctx.lineTo(w, topH + 1); ctx.stroke();
 
-    ctx.textAlign = 'center'; ctx.fillStyle = C.ochre; ctx.font = `bold ${h * 0.032}px sans-serif`;
-    const head = currentMode().id === 'SOLO'
+    ctx.textAlign = 'center'; ctx.fillStyle = C.ochre; ctx.font = `bold ${h * 0.030}px sans-serif`;
+    const head = modeId === 'SOLO'
       ? `SOLO-PUZZLE  ·  LEVEL ${soloLevel}`
-      : `${currentMode().title}  ·  RUNDE ${roundNumber}  ·  ZIEL: ${roundsToWin} SIEGE`;
-    ctx.fillText(head, w * 0.5, topH * 0.63);
-    ctx.textAlign = 'right'; ctx.fillStyle = C.beigeMuted; ctx.font = `${h * 0.021}px sans-serif`;
+      : (modeId === 'COOP'
+        ? `BENTO-TEAM  ·  RUNDE ${roundNumber}  ·  ZIEL: ${roundsToWin} SIEGE`
+        : `${currentMode().title}  ·  RUNDE ${roundNumber}  ·  ZIEL: ${roundsToWin} SIEGE`);
+    ctx.fillText(head, w * 0.5, topH * 0.62);
+
+    // Mode-specific left pill timer/indicator in top bar
+    if (modeId === 'SWAP') {
+      const secs = Math.max(0, Math.ceil(swapTimer));
+      const urgent = swapTimer <= 3.0;
+      const pillW = Math.max(135, w * 0.145), pillH = topH * 0.64;
+      const px = w * 0.02, py = (topH - pillH) / 2;
+      ctx.fillStyle = urgent ? C.terracotta : C.dustyBlue;
+      roundRect(px, py, pillW, pillH, pillH / 2); ctx.fill();
+      ctx.strokeStyle = C.ink; ctx.lineWidth = 2; ctx.stroke();
+      ctx.fillStyle = C.paperLight; ctx.font = `bold ${Math.max(12, h * 0.023)}px sans-serif`;
+      ctx.textAlign = 'center';
+      ctx.fillText(`TAUSCH: ${secs}s →`, px + pillW / 2, py + pillH * 0.66);
+    } else if (modeId === 'ELIM') {
+      const secs = Math.max(0, Math.ceil(elimWaveTimer));
+      const urgent = elimWaveTimer <= 4.0;
+      const pillW = Math.max(160, w * 0.17), pillH = topH * 0.64;
+      const px = w * 0.02, py = (topH - pillH) / 2;
+      ctx.fillStyle = urgent ? C.terracotta : C.ochre;
+      roundRect(px, py, pillW, pillH, pillH / 2); ctx.fill();
+      ctx.strokeStyle = C.ink; ctx.lineWidth = 2; ctx.stroke();
+      ctx.fillStyle = urgent ? C.paperLight : C.ink; ctx.font = `bold ${Math.max(12, h * 0.023)}px sans-serif`;
+      ctx.textAlign = 'center';
+      ctx.fillText(`WELLE ${elimWaveNum} · ${secs}s`, px + pillW / 2, py + pillH * 0.66);
+    }
+
+    ctx.textAlign = 'right'; ctx.fillStyle = C.beigeMuted; ctx.font = `${h * 0.020}px sans-serif`;
     ctx.fillText(
-      currentMode().id === 'BATTLE'
+      (modeId === 'BATTLE' || modeId === 'ELIM')
         ? 'START: Pause'
-        : (currentMode().id === 'CHAOS' ? 'X / Q / E: Booster  ·  Y / R: Reset  ·  START: Pause' : 'Y / R: Board-Reset  ·  START: Pause'),
+        : (modeId === 'CHAOS' ? 'X / Q / E: Booster  ·  Y / R: Reset  ·  START: Pause' : 'Y / R: Board-Reset  ·  START: Pause'),
       w - w * 0.025,
       topH * 0.62
     );
     ctx.textAlign = 'center';
 
+    let contentTop = topH + h * 0.018;
+
+    // ORDER mode: prominent active orders bar
+    if (modeId === 'ORDER') {
+      const obH = h * 0.088;
+      const obW = Math.min(w * 0.62, 560);
+      const obX = (w - obW) / 2;
+      const obY = contentTop;
+      const pulse = orderFlash > 0 ? 1 : 0;
+      drawComicPanel(obX, obY, obW, obH, 12, 'rgba(35,39,44,0.95)', pulse ? C.highlightGold : C.ochre, 4, pulse ? 4 : 2.8);
+      ctx.textAlign = 'left';
+      ctx.fillStyle = C.ochre;
+      ctx.font = `bold ${Math.max(13, h * 0.024)}px sans-serif`;
+      ctx.fillText('BESTELLUNG:', obX + 18, obY + obH * 0.44);
+      ctx.fillStyle = C.beigeMuted;
+      ctx.font = `${Math.max(11, h * 0.018)}px sans-serif`;
+      ctx.fillText(`Ziel: ${ORDER_GOAL} Bons`, obX + 18, obY + obH * 0.74);
+
+      const tileSz = obH - 14;
+      orderTargets.forEach((dId, idx) => {
+        const tx = obX + obW * 0.43 + idx * (tileSz + 110);
+        drawDishTile(dId, tx, obY + 7, tileSz, { highlight: true });
+        ctx.textAlign = 'left';
+        ctx.fillStyle = C.paperLight;
+        ctx.font = `bold ${Math.max(12, h * 0.023)}px sans-serif`;
+        ctx.fillText(DISHES[dId].name, tx + tileSz + 10, obY + obH * 0.58);
+      });
+      contentTop += obH + h * 0.016;
+    }
+
     const n = activeBoards.length;
     if (!n) return;
-    const padX = n === 1 ? w * 0.25 : (n === 2 ? w * 0.09 : (n === 3 ? w * 0.04 : w * 0.022));
-    const gap = n === 1 ? 0 : (n === 2 ? w * 0.055 : (n === 3 ? w * 0.032 : w * 0.02));
-    const rw = (w - padX * 2 - gap * (n - 1)) / n;
-    const ry = topH + h * 0.022, rh = h - ry - h * 0.026;
-    lastBoardRects = [];
+    const rh = h - contentTop - h * 0.024;
+    if (modeId === 'COOP') {
+      lastBoardRects = [];
+      drawCoopBoard(w, h, contentTop, rh);
+    } else {
+      coopLastRect = null;
+      const padX = n === 1 ? w * 0.25 : (n === 2 ? w * 0.09 : (n === 3 ? w * 0.04 : w * 0.022));
+      const gap = n === 1 ? 0 : (n === 2 ? w * 0.055 : (n === 3 ? w * 0.032 : w * 0.02));
+      const rw = (w - padX * 2 - gap * (n - 1)) / n;
+      lastBoardRects = [];
 
-    activeBoards.forEach((b, i) => drawBoard(b, padX + i * (rw + gap), ry, rw, rh));
+      activeBoards.forEach((b, i) => drawBoard(b, padX + i * (rw + gap), contentTop, rw, rh));
+
+      // Draw SWAP rotation arrows between boards briefly on swap
+      if (modeId === 'SWAP' && swapFlash > 0) {
+        ctx.save();
+        ctx.globalAlpha = Math.min(1, swapFlash / 0.35);
+        ctx.font = `bold ${Math.max(24, h * 0.065)}px sans-serif`;
+        ctx.textAlign = 'center';
+        for (let i = 0; i < n - 1; i++) {
+          const ax = padX + i * (rw + gap) + rw + gap / 2;
+          const ay = contentTop + rh * 0.45;
+          ctx.fillStyle = C.ink; ctx.fillText('→', ax + 3, ay + 3);
+          ctx.fillStyle = C.highlightGold; ctx.fillText('→', ax, ay);
+        }
+        ctx.restore();
+      }
+    }
 
     if (phase === 'COUNTDOWN') {
       ctx.fillStyle = 'rgba(21,23,26,0.45)'; ctx.fillRect(0, 0, w, h);
@@ -2050,9 +2878,21 @@
         const tx = (pr.x + pr.w + px + pw) / 2;
         ctx.textAlign = 'center';
         ctx.fillStyle = C.ochre; ctx.font = `bold ${h * (isMatch ? 0.052 : 0.044)}px sans-serif`;
-        ctx.fillText(isMatch ? 'CHAMPION!' : (currentMode().id === 'SOLO' ? `LEVEL ${soloLevel} GESCHAFFT!` : CHARACTERS[lastWinner.charIdx].name), tx, py + ph * (hasAwards ? 0.16 : 0.28));
+        const winTitle = isMatch
+          ? (currentMode().id === 'COOP' ? 'TEAM-CHAMPIONS!' : 'CHAMPION!')
+          : (currentMode().id === 'SOLO'
+            ? `LEVEL ${soloLevel} GESCHAFFT!`
+            : (currentMode().id === 'COOP' ? 'TEAM-SIEG!' : CHARACTERS[lastWinner.charIdx].name));
+        ctx.fillText(winTitle, tx, py + ph * (hasAwards ? 0.16 : 0.28));
         ctx.fillStyle = C.beige; ctx.font = `bold ${h * (isMatch ? 0.036 : 0.03)}px sans-serif`;
-        ctx.fillText(isMatch ? CHARACTERS[lastWinner.charIdx].name : (currentMode().id === 'SOLO' ? CHARACTERS[lastWinner.charIdx].name : `gewinnt Runde ${roundNumber} (${lastWinner.roundWins}/${roundsToWin})`), tx, py + ph * (hasAwards ? 0.26 : 0.42));
+        const winSub = isMatch
+          ? (currentMode().id === 'COOP' ? `${activeBoards.length} Spieler · ${coopRoundWins} Siege` : CHARACTERS[lastWinner.charIdx].name)
+          : (currentMode().id === 'SOLO'
+            ? CHARACTERS[lastWinner.charIdx].name
+            : (currentMode().id === 'COOP'
+              ? `Runde ${roundNumber} gemeinsam geschafft (${coopRoundWins}/${roundsToWin})`
+              : `gewinnt Runde ${roundNumber} (${lastWinner.roundWins}/${roundsToWin})`));
+        ctx.fillText(winSub, tx, py + ph * (hasAwards ? 0.26 : 0.42));
         if (hasAwards) {
           const awAreaX = pr.x + pr.w + 22;
           const awAreaW = px + pw - awAreaX - 24;
@@ -2164,9 +3004,26 @@
     }
 
     const rest = b.cols.reduce((s, c) => s + c.length, 0) + b.held.length;
-    ctx.textAlign = 'right'; ctx.fillStyle = C.beige;
+    ctx.textAlign = 'right';
     ctx.font = `bold ${Math.max(12, Math.min(20, hdrH * 0.29))}px sans-serif`;
-    ctx.fillText(currentMode().id === 'BATTLE' ? `${b.score}` : `${rest}`, rx + rw - 14, ry + hdrH * 0.50);
+    if (currentMode().id === 'ORDER') {
+      ctx.fillStyle = C.highlightGold;
+      ctx.fillText(`${b.ordersDone}/${ORDER_GOAL}`, rx + rw - 14, ry + hdrH * 0.50);
+    } else if (currentMode().id === 'ELIM') {
+      const alive = activeBoards.filter(x => !x.eliminated);
+      const minW = alive.length ? Math.min(...alive.map(x => x.waveTrios)) : 0;
+      const inDanger = !b.eliminated && alive.length >= 2 && b.waveTrios === minW;
+      ctx.fillStyle = inDanger ? C.terracotta : C.beige;
+      ctx.fillText(`${b.waveTrios} T`, rx + rw - 14, ry + hdrH * 0.50);
+      if (inDanger) {
+        ctx.font = `bold ${Math.max(9, Math.min(12, hdrH * 0.18))}px sans-serif`;
+        ctx.fillStyle = '#FFAB91';
+        ctx.fillText('GEFAHR!', rx + rw - 14, ry + hdrH * 0.80);
+      }
+    } else {
+      ctx.fillStyle = C.beige;
+      ctx.fillText(currentMode().id === 'BATTLE' ? `${b.score}` : `${rest}`, rx + rw - 14, ry + hdrH * 0.50);
+    }
 
     const playTop = ry + hdrH + rh * 0.02, shooterH = rh * 0.17;
     const playBottom = ry + rh - shooterH, playW = rw * 0.9, playH = playBottom - playTop;
@@ -2438,7 +3295,7 @@
       ctx.strokeStyle = `rgba(184,90,74,${(0.31 + 0.27 * pulse).toFixed(3)})`;
       ctx.lineWidth = 3;
       roundRect(rx, ry, rw, rh, 14); ctx.stroke();
-    } else if (currentMode().id !== 'BATTLE' && b.deadlocked && !b.finished) {
+    } else if (currentMode().id !== 'BATTLE' && currentMode().id !== 'ELIM' && currentMode().id !== 'ORDER' && b.deadlocked && !b.finished) {
       drawComicPanel(rx + rw * 0.08, playTop + playH * 0.34, rw * 0.84, playH * 0.28, 12, C.terracotta, C.ochre, 5, 3);
       ctx.fillStyle = C.beige; ctx.font = `bold ${Math.max(16, rw * 0.072)}px sans-serif`;
       ctx.fillText('SACKGASSE!', rx + rw / 2, playTop + playH * 0.46);
@@ -2493,12 +3350,24 @@
         b.particles = b.particles.filter(p => { p.life -= dt; p.x += p.vx * dt; p.y += p.vy * dt; p.vy += (p.steam ? -0.14 : 0.65) * dt; return p.life > 0; });
         b.texts = b.texts.filter(t => { t.life -= dt; t.y += t.vy * dt; return t.life > 0; });
       });
+      if (coopBoard) {
+        if (coopBoard.stun > 0) coopBoard.stun = Math.max(0, coopBoard.stun - dt);
+        if (coopBoard.shake > 0) coopBoard.shake = Math.max(0, coopBoard.shake - dt);
+        if (coopBoard.flash > 0) coopBoard.flash = Math.max(0, coopBoard.flash - dt);
+        coopBoard.shots = coopBoard.shots.filter(s => { s.p += dt / 0.14; return s.p < 1; });
+        coopBoard.particles = coopBoard.particles.filter(p => { p.life -= dt; p.x += p.vx * dt; p.y += p.vy * dt; p.vy += (p.steam ? -0.14 : 0.65) * dt; return p.life > 0; });
+        coopBoard.texts = coopBoard.texts.filter(t => { t.life -= dt; t.y += t.vy * dt; return t.life > 0; });
+      }
       if (phase === 'ROUND_OVER' && roundOverElapsed >= ROUND_OVER_DURATION) {
         if (currentMode().id === 'SOLO') soloLevel++; else roundNumber++;
         setupRound();
       }
     } else if (phase === 'PLAYING') {
-      if (currentMode().id === 'BATTLE') {
+      const modeId = currentMode().id;
+      if (orderFlash > 0) orderFlash = Math.max(0, orderFlash - dt);
+      if (swapFlash > 0) swapFlash = Math.max(0, swapFlash - dt);
+
+      if (modeId === 'BATTLE') {
         battlePushTimer -= dt;
         const p = Math.max(0, Math.min(1, 1 - battlePushTimer / battlePushInterval));
         activeBoards.forEach(b => { if (!b.eliminated) b.pushOffset = p; });
@@ -2507,6 +3376,36 @@
           battlePushTimer = battlePushInterval;
           activeBoards.forEach(b => pushBattleRow(b, false));
         }
+      } else if (modeId === 'SWAP') {
+        swapTimer -= dt;
+        const tick = Math.ceil(swapTimer);
+        if (tick <= 3 && tick >= 1 && tick < lastSwapTick) {
+          lastSwapTick = tick;
+          sfx.countdown(false);
+        }
+        if (swapTimer <= 0) {
+          swapTimer = SWAP_INTERVAL;
+          lastSwapTick = 4;
+          rotateBoardsRight();
+        }
+      } else if (modeId === 'ELIM') {
+        elimWaveTimer -= dt;
+        const tick = Math.ceil(elimWaveTimer);
+        if (tick <= 3 && tick >= 1 && tick < lastElimTick) {
+          lastElimTick = tick;
+          sfx.countdown(false);
+        }
+        if (elimWaveTimer <= 0) {
+          resolveElimWave();
+        }
+      } else if (modeId === 'COOP' && coopBoard) {
+        if (coopBoard.stun > 0) coopBoard.stun = Math.max(0, coopBoard.stun - dt);
+        if (coopBoard.shake > 0) coopBoard.shake = Math.max(0, coopBoard.shake - dt);
+        if (coopBoard.flash > 0) coopBoard.flash = Math.max(0, coopBoard.flash - dt);
+        if (coopBoard.comboTimer > 0) { coopBoard.comboTimer -= dt; if (coopBoard.comboTimer <= 0) coopBoard.combo = 0; }
+        coopBoard.shots = coopBoard.shots.filter(s => { s.p += dt / 0.14; return s.p < 1; });
+        coopBoard.particles = coopBoard.particles.filter(p => { p.life -= dt; p.x += p.vx * dt; p.y += p.vy * dt; p.vy += (p.steam ? -0.14 : 0.65) * dt; return p.life > 0; });
+        coopBoard.texts = coopBoard.texts.filter(t => { t.life -= dt; t.y += t.vy * dt; return t.life > 0; });
       }
       activeBoards.forEach(b => {
         if (b.stun > 0) b.stun = Math.max(0, b.stun - dt);
