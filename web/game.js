@@ -182,7 +182,7 @@
     { id: 'ICE_COLUMN', label: 'EIS', color: '#0288D1', duration: 4.5 },
     { id: 'LUCKY_CAT', label: 'KATZE', color: '#E91E63', duration: 0 },
     { id: 'MIRROR_FLIP', label: 'SPIEGEL', color: '#3F51B5', duration: 5.0 },
-    { id: 'MYSTERY_LID', label: 'DECKEL', color: '#607D8B', duration: 5.5 },
+    { id: 'MYSTERY_LID', label: 'DECKEL', color: '#607D8B', duration: 3.0 },
     { id: 'BOBA_SPLASH', label: 'BOBA', color: '#6D4C41', duration: 6.0 },
     { id: 'SLIPPERY_CHOPSTICKS', label: 'GLITSCH', color: '#00ACC1', duration: 6.0 }
   ];
@@ -1058,6 +1058,7 @@
         bobaBlobs: [],
         slipTimer: 0,
         slipCharges: 0,
+        sabotageHistory: [],
         catPawTimer: 0,
         catPawMax: 0.75,
         catPawCols: [0, 1],
@@ -1134,6 +1135,7 @@
     board.bobaBlobs = [];
     board.slipTimer = 0;
     board.slipCharges = 0;
+    board.sabotageHistory = [];
     board.catPawTimer = 0;
     board.deadlocked = false;
     board.botDeadlockTimer = 0;
@@ -1199,11 +1201,14 @@
     triggerQuip(target, 'sabotage', 2.0, true);
     sfx.penalty();
 
+    let sabotageDetail = '';
     if (booster.id === 'SAKE_SPIN') {
       target.invertTimer = booster.duration;
+      sabotageDetail = '◀▶ vertauscht';
       target.texts.push({ x: 0.5, y: 0.42, vy: -0.09, text: 'SAKE! ◀▶ VERTAUSCHT', color: '#E1BEE7', life: 1.3, maxLife: 1.3 });
     } else if (booster.id === 'SOY_SPLASH') {
       target.soyTimer = booster.duration;
+      sabotageDetail = 'Sicht verdeckt';
       target.texts.push({ x: 0.5, y: 0.42, vy: -0.09, text: 'SOJA-KLECKS!', color: '#D7CCC8', life: 1.3, maxLife: 1.3 });
     } else if (booster.id === 'COLUMN_SHAKER') {
       const nonEmpty = [];
@@ -1216,15 +1221,18 @@
       } else {
         swapBoardColumns(target, 0, COLUMNS - 1);
       }
+      sabotageDetail = 'Spalten gemischt';
       target.texts.push({ x: 0.5, y: 0.42, vy: -0.10, text: 'SPALTEN GEMISCHT!', color: '#80CBC4', life: 1.15, maxLife: 1.15 });
     } else if (booster.id === 'TRIO_THIEF') {
       if (target.held.length) {
         const sorted = target.held.slice().sort((a, b) => a.col - b.col || a.row - b.row);
         sorted.forEach(h => target.cols[h.col].splice(Math.min(h.row, target.cols[h.col].length), 0, h.dish));
         target.held = [];
+        sabotageDetail = 'Trio geklaut';
         target.texts.push({ x: 0.5, y: 0.42, vy: -0.10, text: 'TRIO GEKLAUT!', color: '#FFCC80', life: 1.25, maxLife: 1.25 });
       } else {
         target.stun = Math.max(target.stun, 1.1);
+        sabotageDetail = 'Wasabi-Schock';
         target.texts.push({ x: 0.5, y: 0.42, vy: -0.10, text: 'WASABI-SCHOCK!', color: '#C5E1A5', life: 1.25, maxLife: 1.25 });
       }
     } else if (booster.id === 'ICE_COLUMN') {
@@ -1234,6 +1242,7 @@
         target.frozenCol = nonEmpty[Math.floor(Math.random() * nonEmpty.length)];
         target.frozenTimer = booster.duration;
       }
+      sabotageDetail = 'Spalte vereist';
       target.texts.push({ x: 0.5, y: 0.42, vy: -0.10, text: 'SPALTE EINGEFROREN!', color: '#B3E5FC', life: 1.2, maxLife: 1.2 });
     } else if (booster.id === 'LUCKY_CAT') {
       const nonEmpty = [];
@@ -1259,12 +1268,15 @@
       target.catPawMax = 0.85;
       target.catPawCols = [cA, cB];
       sfx.cat();
+      sabotageDetail = 'Felder getauscht';
       target.texts.push({ x: 0.5, y: 0.40, vy: -0.10, text: 'MIAU! GETAUSCHT!', color: '#F48FB1', life: 1.35, maxLife: 1.35 });
     } else if (booster.id === 'MIRROR_FLIP') {
       target.mirrorTimer = booster.duration;
+      sabotageDetail = 'Gespiegelt';
       target.texts.push({ x: 0.5, y: 0.42, vy: -0.09, text: 'SPIEGEL-BOARD!', color: '#C5CAE9', life: 1.3, maxLife: 1.3 });
     } else if (booster.id === 'MYSTERY_LID') {
       target.mysteryTimer = booster.duration;
+      sabotageDetail = 'Gerichte ???';
       target.texts.push({ x: 0.5, y: 0.42, vy: -0.09, text: 'DECKEL ZU! ???', color: '#CFD8DC', life: 1.3, maxLife: 1.3 });
     } else if (booster.id === 'BOBA_SPLASH') {
       target.bobaTimer = booster.duration;
@@ -1280,12 +1292,37 @@
         };
       });
       sfx.pop();
+      sabotageDetail = 'Tapioka-Flecken';
       target.texts.push({ x: 0.5, y: 0.42, vy: -0.09, text: 'TAPIOKA-PLAGE!', color: '#D7CCC8', life: 1.3, maxLife: 1.3 });
     } else if (booster.id === 'SLIPPERY_CHOPSTICKS') {
       target.slipTimer = booster.duration;
       target.slipCharges = 2;
       sfx.boing();
+      sabotageDetail = 'Rutschig';
       target.texts.push({ x: 0.5, y: 0.42, vy: -0.09, text: 'GLITSCH-STÄBCHEN!', color: '#80DEEA', life: 1.3, maxLife: 1.3 });
+    }
+
+    const displayDur = booster.duration > 0 ? booster.duration : 6.0;
+    const isInstant = booster.duration <= 0;
+    const entry = {
+      boosterId: booster.id,
+      label: booster.label,
+      color: booster.color,
+      senderName: CHARACTERS[sender.slot.charIdx].name,
+      senderColor: sender.slot.accentColor,
+      detail: sabotageDetail,
+      duration: displayDur,
+      remaining: displayDur,
+      isInstant,
+      age: 0
+    };
+    if (!target.sabotageHistory) target.sabotageHistory = [];
+    if (!isInstant) {
+      target.sabotageHistory = target.sabotageHistory.filter(item => item.boosterId !== booster.id);
+    }
+    target.sabotageHistory.unshift(entry);
+    if (target.sabotageHistory.length > 4) {
+      target.sabotageHistory.length = 4;
     }
   }
 
@@ -2952,6 +2989,139 @@
     }
   }
 
+  function drawSabotageSidebar(b, x, y, w, h) {
+    if (w < 46 || h < 60) return;
+    const history = b.sabotageHistory || [];
+    const hasFresh = history.some(item => item.age < 0.7);
+    const pad = Math.max(4, Math.min(8, w * 0.06));
+    const headerH = Math.max(18, Math.min(24, w * 0.19));
+
+    ctx.save();
+    ctx.fillStyle = 'rgba(26, 29, 34, 0.72)';
+    roundRect(x, y, w, h, 9);
+    ctx.fill();
+    ctx.strokeStyle = hasFresh ? C.highlightGold : C.lineSubtle;
+    ctx.lineWidth = hasFresh ? 2.2 : 1.6;
+    roundRect(x, y, w, h, 9);
+    ctx.stroke();
+
+    // Header
+    ctx.fillStyle = C.panelDark;
+    roundRect(x + 2, y + 2, w - 4, headerH, 7);
+    ctx.fill();
+    ctx.textAlign = 'center';
+    ctx.fillStyle = hasFresh ? C.highlightGold : C.ochre;
+    const headFont = Math.max(8, Math.min(11, w * 0.095));
+    ctx.font = `bold ${headFont}px sans-serif`;
+    ctx.fillText(w >= 96 ? 'VON GEGNERN' : 'ERHALTEN', x + w / 2, y + 2 + headerH * 0.68, w - 8);
+
+    const listTop = y + headerH + pad + 2;
+    const listH = h - headerH - pad * 2 - 2;
+    if (!history.length) {
+      ctx.fillStyle = 'rgba(201, 191, 169, 0.48)';
+      const emptyFont = Math.max(8, Math.min(11, w * 0.095));
+      ctx.font = `${emptyFont}px sans-serif`;
+      ctx.textAlign = 'center';
+      if (w >= 76) {
+        ctx.fillText('Noch nichts', x + w / 2, listTop + Math.min(24, listH * 0.35), w - 10);
+        ctx.fillText('erhalten', x + w / 2, listTop + Math.min(24, listH * 0.35) + emptyFont + 3, w - 10);
+      } else {
+        ctx.fillText('—', x + w / 2, listTop + Math.min(20, listH * 0.35));
+      }
+      ctx.restore();
+      return;
+    }
+
+    const gap = Math.max(4, Math.min(7, h * 0.015));
+    const maxCardH = w >= 100 ? 64 : 52;
+    const cardH = Math.min(maxCardH, (listH - gap * 3) / 4);
+    const titleFont = Math.max(9, Math.min(12, w * 0.105));
+    const subFont = Math.max(7.5, Math.min(10, w * 0.082));
+    const showDetail = w >= 78 && cardH >= 40;
+
+    history.slice(0, 4).forEach((item, idx) => {
+      const cy = listTop + idx * (cardH + gap);
+      if (cy + cardH > y + h - 2) return;
+      const cx = x + pad;
+      const cw = w - pad * 2;
+      const ratio = item.duration > 0 ? Math.max(0, Math.min(1, item.remaining / item.duration)) : 0;
+      const fade = item.isInstant ? Math.min(1, item.remaining / 0.85) : 1;
+      const freshPulse = item.age < 0.7 ? (1 - item.age / 0.7) : 0;
+
+      ctx.save();
+      ctx.globalAlpha = Math.max(0, Math.min(1, fade));
+
+      // Card body
+      ctx.fillStyle = freshPulse > 0 ? 'rgba(54, 48, 42, 0.96)' : 'rgba(35, 39, 44, 0.94)';
+      roundRect(cx, cy, cw, cardH, 6);
+      ctx.fill();
+
+      // Colored left accent stripe
+      ctx.save();
+      roundRect(cx, cy, cw, cardH, 6);
+      ctx.clip();
+      ctx.fillStyle = item.color;
+      ctx.fillRect(cx, cy, Math.max(4, Math.min(6, cw * 0.055)), cardH);
+
+      // Progress bar along bottom edge
+      const barH = 3.5;
+      ctx.fillStyle = 'rgba(21, 23, 26, 0.65)';
+      ctx.fillRect(cx, cy + cardH - barH, cw, barH);
+      ctx.fillStyle = item.color;
+      ctx.fillRect(cx, cy + cardH - barH, cw * ratio, barH);
+      ctx.restore();
+
+      ctx.strokeStyle = freshPulse > 0.15 ? item.color : C.ink;
+      ctx.lineWidth = freshPulse > 0.15 ? 2.2 : 1.6;
+      roundRect(cx, cy, cw, cardH, 6);
+      ctx.stroke();
+
+      const textLeft = cx + Math.max(8, Math.min(10, cw * 0.09));
+      const textRight = cx + cw - 7;
+      const textW = Math.max(16, textRight - textLeft);
+
+      // Line 1: Effect name + timer/charges
+      ctx.textAlign = 'left';
+      ctx.fillStyle = C.beige;
+      ctx.font = `bold ${titleFont}px sans-serif`;
+      const rightTag = item.boosterId === 'SLIPPERY_CHOPSTICKS' && b.slipCharges > 0
+        ? `×${b.slipCharges}`
+        : (item.isInstant ? 'NEU' : `${fmtDe(Math.max(0.1, item.remaining))}s`);
+      ctx.font = `bold ${Math.max(7.5, titleFont - 1.5)}px sans-serif`;
+      const tagW = ctx.measureText(rightTag).width + 2;
+      ctx.font = `bold ${titleFont}px sans-serif`;
+      ctx.fillText(item.label, textLeft, cy + cardH * (showDetail ? 0.30 : 0.42), Math.max(12, textW - tagW - 3));
+
+      ctx.textAlign = 'right';
+      ctx.fillStyle = item.isInstant ? C.highlightGold : C.beigeMuted;
+      ctx.font = `bold ${Math.max(7.5, titleFont - 1.5)}px sans-serif`;
+      ctx.fillText(rightTag, textRight, cy + cardH * (showDetail ? 0.30 : 0.42));
+
+      // Line 2: Short effect description
+      if (showDetail && item.detail) {
+        ctx.textAlign = 'left';
+        ctx.fillStyle = '#E0D6C3';
+        ctx.font = `${subFont}px sans-serif`;
+        ctx.fillText(item.detail, textLeft, cy + cardH * 0.56, textW);
+      }
+
+      // Line 3: Sender dot + name
+      const dotR = Math.max(2.5, Math.min(3.5, subFont * 0.35));
+      const senderY = cy + cardH * (showDetail ? 0.80 : 0.74);
+      ctx.fillStyle = item.senderColor || C.ochre;
+      ctx.beginPath();
+      ctx.arc(textLeft + dotR, senderY - dotR * 0.8, dotR, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.textAlign = 'left';
+      ctx.fillStyle = C.beigeMuted;
+      ctx.font = `${Math.max(7.5, subFont - 0.5)}px sans-serif`;
+      ctx.fillText(`von ${item.senderName}`, textLeft + dotR * 2 + 4, senderY, Math.max(10, textW - dotR * 2 - 4));
+
+      ctx.restore();
+    });
+    ctx.restore();
+  }
+
   function drawBoard(b, rx, ry, rw, rh) {
     const stunFade = b.stun > 0 ? Math.min(1, b.stun / 0.25) : 0;
     const stunVibX = b.stun > 0 ? Math.sin(animTime * 68) * (rw * 0.0085) * stunFade : 0;
@@ -3026,10 +3196,32 @@
     }
 
     const playTop = ry + hdrH + rh * 0.02, shooterH = rh * 0.17;
-    const playBottom = ry + rh - shooterH, playW = rw * 0.9, playH = playBottom - playTop;
-    const tileSize = Math.min(playW / COLUMNS, playH / (DANGER_ROWS + 0.35));
-    const gridW = tileSize * COLUMNS, gridLeft = rx + (rw - gridW) / 2;
+    const playBottom = ry + rh - shooterH, playH = playBottom - playTop;
+    const isChaos = currentMode().id === 'CHAOS';
+    let sideX = 0, sideW = 0, sideY = playTop, sideH = playH;
+    let tileSize, gridW, gridLeft;
+    if (isChaos) {
+      const sideGap = Math.max(6, rw * 0.022);
+      const leftPad = Math.max(14, rw * 0.045);
+      const rightPad = Math.max(8, rw * 0.022);
+      sideW = Math.max(68, Math.min(144, rw * 0.295));
+      const availGridW = Math.max(120, rw - leftPad - sideW - sideGap - rightPad);
+      tileSize = Math.min(availGridW / COLUMNS, playH / (DANGER_ROWS + 0.35));
+      gridW = tileSize * COLUMNS;
+      gridLeft = rx + leftPad + (availGridW - gridW) / 2;
+      sideX = rx + rw - rightPad - sideW;
+      sideY = b.handicap ? playTop + 22 : playTop;
+      sideH = playBottom - sideY;
+    } else {
+      const playW = rw * 0.9;
+      tileSize = Math.min(playW / COLUMNS, playH / (DANGER_ROWS + 0.35));
+      gridW = tileSize * COLUMNS;
+      gridLeft = rx + (rw - gridW) / 2;
+    }
     lastBoardRects.push({ board: b, gridLeft, gridW, playTop, playBottom, tileSize });
+    if (isChaos) {
+      drawSabotageSidebar(b, sideX, sideY, sideW, sideH);
+    }
 
     const mirrored = b.mirrorTimer > 0 && !b.eliminated && !b.finished;
     const visualCol = c => mirrored ? (COLUMNS - 1 - c) : c;
@@ -3421,6 +3613,31 @@
           if (b.bobaBlobs.length < prevLen && b.slot.kind === 'HUMAN') sfx.pop();
         }
         if (b.slipTimer > 0) { b.slipTimer = Math.max(0, b.slipTimer - dt); if (b.slipTimer <= 0) b.slipCharges = 0; }
+        if (b.sabotageHistory && b.sabotageHistory.length > 0) {
+          b.sabotageHistory = b.sabotageHistory.filter(item => {
+            item.age += dt;
+            if (item.isInstant) {
+              item.remaining -= dt;
+            } else if (item.boosterId === 'SAKE_SPIN') {
+              item.remaining = b.invertTimer;
+            } else if (item.boosterId === 'SOY_SPLASH') {
+              item.remaining = b.soyTimer;
+            } else if (item.boosterId === 'ICE_COLUMN') {
+              item.remaining = b.frozenTimer;
+            } else if (item.boosterId === 'MIRROR_FLIP') {
+              item.remaining = b.mirrorTimer;
+            } else if (item.boosterId === 'MYSTERY_LID') {
+              item.remaining = b.mysteryTimer;
+            } else if (item.boosterId === 'BOBA_SPLASH') {
+              item.remaining = b.bobaTimer;
+            } else if (item.boosterId === 'SLIPPERY_CHOPSTICKS') {
+              item.remaining = b.slipCharges > 0 ? b.slipTimer : 0;
+            } else {
+              item.remaining -= dt;
+            }
+            return item.remaining > 0;
+          });
+        }
         if (b.catPawTimer > 0) b.catPawTimer = Math.max(0, b.catPawTimer - dt);
         if (b.quipTimer > 0) b.quipTimer = Math.max(0, b.quipTimer - dt);
         if (b.shake > 0) b.shake = Math.max(0, b.shake - dt);
