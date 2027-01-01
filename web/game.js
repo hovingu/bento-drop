@@ -52,7 +52,16 @@
   const MODES = [
     { id: 'RACE', title: 'RENNEN', subtitle: 'Gleiches Board · Wer räumt zuerst ab?', minPlayers: 1 },
     { id: 'BATTLE', title: 'KAMPF', subtitle: 'Endlos-Battle · Schicke Straf-Reihen!', minPlayers: 2 },
+    { id: 'CHAOS', title: 'CHAOS', subtitle: 'Sabotage-Booster · Ärgere die anderen!', minPlayers: 2 },
     { id: 'SOLO', title: 'SOLO-PUZZLE', subtitle: 'Ohne Zeitdruck · Steigende Level', minPlayers: 1 }
+  ];
+
+  const SABOTAGE_BOOSTERS = [
+    { id: 'SAKE_SPIN', label: 'SAKE', color: '#9C27B0', duration: 5.5 },
+    { id: 'SOY_SPLASH', label: 'SOJA', color: '#5D4037', duration: 6.0 },
+    { id: 'COLUMN_SHAKER', label: 'MIXER', color: '#00897B', duration: 0 },
+    { id: 'TRIO_THIEF', label: 'KLAU', color: '#EF6C00', duration: 0 },
+    { id: 'ICE_COLUMN', label: 'EIS', color: '#0288D1', duration: 4.5 }
   ];
 
   const COLUMNS = 5;
@@ -356,7 +365,7 @@
       : slots.filter(s => s.kind !== 'EMPTY');
 
     currentSeed = Math.floor(Math.random() * 10000000) + 1;
-    currentTrioCount = mode === 'RACE' ? 8 : (mode === 'BATTLE' ? 5 : Math.min(14, 6 + soloLevel));
+    currentTrioCount = (mode === 'RACE' || mode === 'CHAOS') ? 8 : (mode === 'BATTLE' ? 5 : Math.min(14, 6 + soloLevel));
     currentVariety = mode === 'SOLO' && soloLevel <= 2 ? 4 : 5;
     currentMaxH = mode === 'BATTLE' ? 5 : 7;
 
@@ -366,7 +375,7 @@
       const streak = h ? Math.max(1, pendingHandicapStreak) : 0;
       let cols = initialCols.map(c => c.slice());
       if (h && h.id === 'EXTRA_TRIO') {
-        if (mode === 'RACE') {
+        if (mode === 'RACE' || mode === 'CHAOS') {
           const extra = handicapExtraTrios(streak);
           cols = generateSolvableBoard(currentSeed, currentTrioCount + extra, currentMaxH + extra, currentVariety).map(c => c.slice());
         } else if (mode === 'BATTLE') {
@@ -390,6 +399,13 @@
         flash: 0,
         flashColor: C.ochre,
         penalty: (h && h.id === 'PENALTY_HEADSTART' && mode === 'BATTLE') ? handicapPenalty(streak) : 0,
+        boosterCharge: 0,
+        heldBooster: null,
+        invertTimer: 0,
+        soyTimer: 0,
+        frozenCol: -1,
+        frozenTimer: 0,
+        botBoosterDelay: 0,
         pushOffset: 0,
         score: 0,
         combo: 0,
@@ -415,7 +431,8 @@
 
   function resetPlayerBoard(board) {
     if (!board || board.eliminated || board.finished) return;
-    const isExtraTrioRace = currentMode().id === 'RACE' && board.handicap && board.handicap.id === 'EXTRA_TRIO';
+    const mode = currentMode().id;
+    const isExtraTrioRace = (mode === 'RACE' || mode === 'CHAOS') && board.handicap && board.handicap.id === 'EXTRA_TRIO';
     const extra = isExtraTrioRace ? handicapExtraTrios(board.handicapStreak) : 0;
     board.cols = generateSolvableBoard(currentSeed, currentTrioCount + extra, currentMaxH + extra, currentVariety);
     board.held = [];
@@ -424,15 +441,108 @@
     board.shake = 0;
     board.combo = 0;
     board.comboTimer = 0;
+    board.invertTimer = 0;
+    board.soyTimer = 0;
+    board.frozenCol = -1;
+    board.frozenTimer = 0;
     board.deadlocked = false;
     board.botDeadlockTimer = 0;
     board.texts.push({ x: 0.5, y: 0.45, vy: -0.14, text: 'NEUSTART!', color: C.beige, life: 0.8, maxLife: 0.8 });
     sfx.ui();
   }
 
+  function swapBoardColumns(board, a, b) {
+    if (a === b || a < 0 || b < 0 || a >= COLUMNS || b >= COLUMNS) return;
+    const tmp = board.cols[a];
+    board.cols[a] = board.cols[b];
+    board.cols[b] = tmp;
+    board.held.forEach(h => {
+      if (h.col === a) h.col = b;
+      else if (h.col === b) h.col = a;
+    });
+    if (board.frozenCol === a) board.frozenCol = b;
+    else if (board.frozenCol === b) board.frozenCol = a;
+  }
+
+  function chargeBooster(board, amount) {
+    if (board.heldBooster) return;
+    board.boosterCharge = Math.min(1, board.boosterCharge + amount);
+    if (board.boosterCharge >= 1) {
+      board.boosterCharge = 0;
+      const picked = SABOTAGE_BOOSTERS[Math.floor(Math.random() * SABOTAGE_BOOSTERS.length)];
+      board.heldBooster = picked;
+      if (board.slot.kind.startsWith('BOT')) {
+        board.botBoosterDelay = 0.9 + Math.random() * 1.1;
+      }
+      board.texts.push({ x: 0.5, y: 0.34, vy: -0.14, text: `BOOSTER: ${picked.label}!`, color: '#FFE082', life: 1.15, maxLife: 1.15 });
+      if (board.slot.kind === 'HUMAN') sfx.ui();
+    }
+  }
+
+  function activateBooster(sender) {
+    const booster = sender && sender.heldBooster;
+    if (!booster || sender.eliminated || sender.finished) return;
+    const candidates = activeBoards.filter(b => b !== sender && !b.eliminated && !b.finished);
+    if (!candidates.length) return;
+    const tilesOf = b => b.cols.reduce((s, c) => s + c.length, 0);
+    const minTiles = Math.min(...candidates.map(tilesOf));
+    const leaders = candidates.filter(b => tilesOf(b) === minTiles);
+    const target = leaders[Math.floor(Math.random() * leaders.length)];
+
+    sender.heldBooster = null;
+    sender.botBoosterDelay = 0;
+    sender.flash = 0.2;
+    sender.flashColor = booster.color;
+    sender.texts.push({ x: 0.5, y: 0.36, vy: -0.18, text: `${booster.label} → ${CHARACTERS[target.slot.charIdx].name}`, color: C.highlightGold, life: 1.0, maxLife: 1.0 });
+
+    target.shake = 0.38;
+    target.flash = 0.32;
+    target.flashColor = booster.color;
+    sfx.penalty();
+
+    if (booster.id === 'SAKE_SPIN') {
+      target.invertTimer = booster.duration;
+      target.texts.push({ x: 0.5, y: 0.42, vy: -0.09, text: 'SAKE! ◀▶ VERTAUSCHT', color: '#E1BEE7', life: 1.3, maxLife: 1.3 });
+    } else if (booster.id === 'SOY_SPLASH') {
+      target.soyTimer = booster.duration;
+      target.texts.push({ x: 0.5, y: 0.42, vy: -0.09, text: 'SOJA-KLECKS!', color: '#D7CCC8', life: 1.3, maxLife: 1.3 });
+    } else if (booster.id === 'COLUMN_SHAKER') {
+      const nonEmpty = [];
+      for (let c = 0; c < COLUMNS; c++) if (target.cols[c].length) nonEmpty.push(c);
+      if (nonEmpty.length >= 2) {
+        const i = Math.floor(Math.random() * nonEmpty.length);
+        let j = Math.floor(Math.random() * nonEmpty.length);
+        if (j === i) j = (i + 1) % nonEmpty.length;
+        swapBoardColumns(target, nonEmpty[i], nonEmpty[j]);
+      } else {
+        swapBoardColumns(target, 0, COLUMNS - 1);
+      }
+      target.texts.push({ x: 0.5, y: 0.42, vy: -0.10, text: 'SPALTEN GEMISCHT!', color: '#80CBC4', life: 1.15, maxLife: 1.15 });
+    } else if (booster.id === 'TRIO_THIEF') {
+      if (target.held.length) {
+        const sorted = target.held.slice().sort((a, b) => a.col - b.col || a.row - b.row);
+        sorted.forEach(h => target.cols[h.col].splice(Math.min(h.row, target.cols[h.col].length), 0, h.dish));
+        target.held = [];
+        target.texts.push({ x: 0.5, y: 0.42, vy: -0.10, text: 'TRIO GEKLAUT!', color: '#FFCC80', life: 1.25, maxLife: 1.25 });
+      } else {
+        target.stun = Math.max(target.stun, 1.1);
+        target.texts.push({ x: 0.5, y: 0.42, vy: -0.10, text: 'WASABI-SCHOCK!', color: '#C5E1A5', life: 1.25, maxLife: 1.25 });
+      }
+    } else if (booster.id === 'ICE_COLUMN') {
+      const nonEmpty = [];
+      for (let c = 0; c < COLUMNS; c++) if (target.cols[c].length) nonEmpty.push(c);
+      if (nonEmpty.length) {
+        target.frozenCol = nonEmpty[Math.floor(Math.random() * nonEmpty.length)];
+        target.frozenTimer = booster.duration;
+      }
+      target.texts.push({ x: 0.5, y: 0.42, vy: -0.10, text: 'SPALTE EINGEFROREN!', color: '#B3E5FC', life: 1.2, maxLife: 1.2 });
+    }
+  }
+
   function moveCursor(board, delta) {
     if (!board || board.eliminated || board.finished) return;
-    const next = Math.max(0, Math.min(COLUMNS - 1, board.cursor + delta));
+    const effDelta = (board.slot.kind === 'HUMAN' && board.invertTimer > 0) ? -delta : delta;
+    const next = Math.max(0, Math.min(COLUMNS - 1, board.cursor + effDelta));
     if (next !== board.cursor) {
       board.cursor = next;
       if (board.slot.kind === 'HUMAN') sfx.move();
@@ -442,6 +552,12 @@
   function shootColumn(board) {
     if (!board || board.stun > 0 || board.eliminated || board.finished) return;
     const col = board.cursor;
+    if (board.frozenTimer > 0 && col === board.frozenCol) {
+      board.shake = 0.14;
+      board.texts.push({ x: (col + 0.5) / COLUMNS, y: 0.52, vy: -0.14, text: 'EIS!', color: '#81D4FA', life: 0.72, maxLife: 0.72 });
+      if (board.slot.kind === 'HUMAN') sfx.ui();
+      return;
+    }
     const list = board.cols[col];
     if (!list.length) return;
     const row = list.length - 1;
@@ -480,6 +596,9 @@
             }
           });
         } else {
+          if (mode === 'CHAOS') {
+            chargeBooster(board, 0.50 + (board.combo - 1) * 0.15);
+          }
           const left = board.cols.reduce((s, c) => s + c.length, 0);
           if (left === 0) {
             board.finished = true;
@@ -640,6 +759,7 @@
       if (action === 'LEFT') moveCursor(board, -1);
       else if (action === 'RIGHT') moveCursor(board, 1);
       else if (action === 'CONFIRM') shootColumn(board);
+      else if ((action === 'X' || action === 'L1' || action === 'R1') && currentMode().id === 'CHAOS') activateBooster(board);
       return;
     }
     if (phase === 'PAUSED') {
@@ -794,33 +914,41 @@
       return;
     }
     b.botDeadlockTimer = 0;
+    if (currentMode().id === 'CHAOS' && b.heldBooster) {
+      b.botBoosterDelay -= dt;
+      if (b.botBoosterDelay <= 0) activateBooster(b);
+    }
     b.botCooldown -= dt;
     if (b.botCooldown > 0) return;
 
     const isMed = b.slot.kind === 'BOT_MEDIUM';
+    const frozen = b.frozenTimer > 0 ? b.frozenCol : -1;
+    const playable = [];
+    for (let c = 0; c < COLUMNS; c++) if (b.cols[c].length && c !== frozen) playable.push(c);
+    if (!playable.length) return;
+
     const target = b.held.length ? b.held[0].dish : null;
     let targetCol = b.cursor;
     if (target !== null) {
-      const matches = [];
-      for (let c = 0; c < COLUMNS; c++) {
+      const matches = playable.filter(c => {
         const cl = b.cols[c];
-        if (cl.length && cl[cl.length - 1] === target) matches.push(c);
-      }
+        return cl[cl.length - 1] === target;
+      });
       targetCol = matches.length
         ? matches.sort((a, z) => Math.abs(a - b.cursor) - Math.abs(z - b.cursor))[0]
-        : Math.floor(Math.random() * COLUMNS);
+        : playable[Math.floor(Math.random() * playable.length)];
     } else {
       let found = -1;
       for (let d = 0; d < DISHES.length; d++) {
         let cnt = 0, fc = -1;
-        for (let c = 0; c < COLUMNS; c++) {
+        for (const c of playable) {
           for (let r = b.cols[c].length - 1; r >= 0; r--) {
             if (b.cols[c][r] === d) { cnt++; if (fc < 0) fc = c; } else break;
           }
         }
         if (cnt >= 3) { found = fc; break; }
       }
-      targetCol = found >= 0 ? found : b.cols.map((c, i) => [c.length, i]).sort((a, z) => z[0] - a[0])[0][1];
+      targetCol = found >= 0 ? found : playable.slice().sort((a, z) => b.cols[z].length - b.cols[a].length)[0];
     }
 
     if (b.cursor < targetCol) { moveCursor(b, 1); b.botCooldown = isMed ? 0.18 : 0.30; }
@@ -1136,7 +1264,13 @@
       : `${currentMode().title}  ·  RUNDE ${roundNumber}  ·  ZIEL: ${roundsToWin} SIEGE`;
     ctx.fillText(head, w * 0.5, topH * 0.63);
     ctx.textAlign = 'right'; ctx.fillStyle = C.beigeMuted; ctx.font = `${h * 0.021}px sans-serif`;
-    ctx.fillText(currentMode().id === 'BATTLE' ? 'START: Pause' : 'Y / R: Board-Reset  ·  START: Pause', w - w * 0.025, topH * 0.62);
+    ctx.fillText(
+      currentMode().id === 'BATTLE'
+        ? 'START: Pause'
+        : (currentMode().id === 'CHAOS' ? 'X / Q / E: Booster  ·  Y / R: Reset  ·  START: Pause' : 'Y / R: Board-Reset  ·  START: Pause'),
+      w - w * 0.025,
+      topH * 0.62
+    );
     ctx.textAlign = 'center';
 
     const n = activeBoards.length;
@@ -1334,6 +1468,58 @@
       ctx.restore();
     }
 
+    if (b.frozenTimer > 0 && b.frozenCol >= 0 && b.frozenCol < COLUMNS && !b.eliminated && !b.finished) {
+      const colLeft = gridLeft + b.frozenCol * tileSize;
+      ctx.save();
+      ctx.fillStyle = 'rgba(129, 212, 250, 0.50)';
+      roundRect(colLeft + 2, playTop + pushPx, tileSize - 4, playH - pushPx, 8); ctx.fill();
+      ctx.strokeStyle = 'rgba(2, 136, 209, 0.90)'; ctx.lineWidth = 3;
+      roundRect(colLeft + 2, playTop + pushPx, tileSize - 4, playH - pushPx, 8); ctx.stroke();
+      ctx.strokeStyle = 'rgba(255, 255, 255, 0.72)'; ctx.lineWidth = 2;
+      const step = tileSize * 0.55;
+      for (let fy = playTop + pushPx + step * 0.4; fy < playBottom; fy += step) {
+        ctx.beginPath(); ctx.moveTo(colLeft + 6, fy); ctx.lineTo(colLeft + tileSize - 6, Math.max(playTop + pushPx, fy - tileSize * 0.35)); ctx.stroke();
+      }
+      ctx.restore();
+    }
+
+    if (b.soyTimer > 0 && !b.eliminated && !b.finished) {
+      const a = 0.74 * Math.min(1, b.soyTimer / 1.2);
+      ctx.save();
+      ctx.fillStyle = `rgba(46, 24, 15, ${a})`;
+      ctx.fillRect(gridLeft, playTop + tileSize * 0.6, gridW, playH - tileSize * 0.6);
+      for (let i = 0; i < 7; i++) {
+        const dx = gridLeft + (i + 0.5) * (gridW / 7);
+        const dr = tileSize * (0.34 + (i % 2) * 0.14);
+        const dy = playTop + tileSize * 0.6 + Math.sin(animTime * 2 + i) * 4;
+        ctx.beginPath(); ctx.arc(dx, dy, dr, 0, Math.PI * 2); ctx.fill();
+      }
+      ctx.fillStyle = `rgba(215, 204, 200, ${Math.max(0.7, a)})`;
+      ctx.font = `bold ${Math.max(11, Math.min(16, tileSize * 0.34))}px sans-serif`;
+      ctx.textAlign = 'center';
+      ctx.fillText('SOJA-KLECKS', gridLeft + gridW / 2, playBottom - tileSize * 0.35);
+      ctx.restore();
+    }
+
+    if (b.invertTimer > 0 && !b.eliminated && !b.finished) {
+      ctx.save();
+      ctx.strokeStyle = `rgba(171, 71, 188, ${0.7 + 0.3 * Math.sin(animTime * 10)})`;
+      ctx.lineWidth = 5;
+      roundRect(gridLeft + 2, playTop + 2, gridW - 4, playH - 4, 8); ctx.stroke();
+      const invText = '◀▶ INVERTIERT';
+      const invSize = Math.max(10, Math.min(14, hdrH * 0.21));
+      ctx.font = `bold ${invSize}px sans-serif`;
+      const invW = ctx.measureText(invText).width + 20;
+      const invH = invSize + 10;
+      const invX = gridLeft + (gridW - invW) / 2;
+      const invY = playTop + 8;
+      ctx.fillStyle = '#8E24AA'; roundRect(invX, invY, invW, invH, invH / 2); ctx.fill();
+      ctx.strokeStyle = C.ink; ctx.lineWidth = 1.6; roundRect(invX, invY, invW, invH, invH / 2); ctx.stroke();
+      ctx.fillStyle = '#FFF'; ctx.textAlign = 'center';
+      ctx.fillText(invText, invX + invW / 2, invY + invH * 0.7);
+      ctx.restore();
+    }
+
     if (b.handicap && !b.eliminated && !b.finished) {
       const tagText = handicapLabel(b.handicap, currentMode().id, Math.max(1, b.handicapStreak || 1));
       const tagFont = Math.max(9, Math.min(13, hdrH * 0.19));
@@ -1361,6 +1547,34 @@
         const fh = playH * Math.min(1, b.penalty);
         ctx.fillStyle = b.penalty > 0.72 ? C.terracotta : C.ochre;
         roundRect(rx + 6, playBottom - fh, bw, fh, bw / 2); ctx.fill();
+      }
+    } else if (currentMode().id === 'CHAOS') {
+      const bw = Math.max(5, rw * 0.024);
+      ctx.fillStyle = C.panelDark; roundRect(rx + 6, playTop, bw, playH, bw / 2); ctx.fill();
+      const ratio = b.heldBooster ? 1 : Math.min(1, b.boosterCharge || 0);
+      if (ratio > 0) {
+        const fh = playH * ratio;
+        ctx.fillStyle = b.heldBooster ? b.heldBooster.color : '#FFB300';
+        roundRect(rx + 6, playBottom - fh, bw, fh, bw / 2); ctx.fill();
+      }
+      if (b.heldBooster && !b.eliminated && !b.finished) {
+        const badgeText = `X: ${b.heldBooster.label}`;
+        const bFont = Math.max(10, Math.min(15, hdrH * 0.21));
+        ctx.font = `bold ${bFont}px sans-serif`;
+        const pulse = 1 + 0.06 * Math.sin(animTime * 9);
+        const bW = (ctx.measureText(badgeText).width + 20) * pulse;
+        const bH = Math.max(18, bFont + 10) * pulse;
+        const bX = rx + 10;
+        const bY = ry + hdrH + 4;
+        ctx.fillStyle = b.heldBooster.color;
+        roundRect(bX, bY, bW, bH, bH / 2); ctx.fill();
+        ctx.strokeStyle = C.ink; ctx.lineWidth = 1.8;
+        roundRect(bX, bY, bW, bH, bH / 2); ctx.stroke();
+        ctx.textAlign = 'center'; ctx.fillStyle = '#FFF';
+        ctx.fillText(badgeText, bX + bW / 2, bY + bH * 0.72);
+        if (b.slot.kind === 'HUMAN') {
+          uiHitBoxes.push({ x: bX, y: bY, w: bW, h: bH, onClick: () => activateBooster(b) });
+        }
       }
     }
 
@@ -1478,6 +1692,9 @@
       }
       activeBoards.forEach(b => {
         if (b.stun > 0) b.stun = Math.max(0, b.stun - dt);
+        if (b.invertTimer > 0) b.invertTimer = Math.max(0, b.invertTimer - dt);
+        if (b.soyTimer > 0) b.soyTimer = Math.max(0, b.soyTimer - dt);
+        if (b.frozenTimer > 0) { b.frozenTimer = Math.max(0, b.frozenTimer - dt); if (b.frozenTimer <= 0) b.frozenCol = -1; }
         if (b.shake > 0) b.shake = Math.max(0, b.shake - dt);
         if (b.flash > 0) b.flash = Math.max(0, b.flash - dt);
         if (b.comboTimer > 0) { b.comboTimer -= dt; if (b.comboTimer <= 0) b.combo = 0; }
