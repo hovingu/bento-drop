@@ -60,6 +60,9 @@ class GameEngine(
     var pendingHandicapSlot: PlayerSlot? = null
         private set
 
+    var pendingHandicapStreak: Int = 0
+        private set
+
     var animTime: Float = 0f
         private set
 
@@ -270,6 +273,7 @@ class GameEngine(
         lastRoundWinner = null
         pendingHandicap = null
         pendingHandicapSlot = null
+        pendingHandicapStreak = 0
         if (selectedMode == GameMode.SOLO_PUZZLE && soloLevel < 1) {
             soloLevel = 1
         }
@@ -309,11 +313,13 @@ class GameEngine(
 
         for (slot in chosenSlots) {
             val h = if (selectedMode != GameMode.SOLO_PUZZLE && pendingHandicapSlot === slot) pendingHandicap else null
+            val streak = if (h != null) pendingHandicapStreak.coerceAtLeast(1) else 0
             val boardCols = if (h == WinnerHandicap.EXTRA_TRIO && selectedMode == GameMode.RACE) {
+                val extra = WinnerHandicap.extraTrios(streak)
                 BoardGenerator.generateSolvableBoard(
                     seed = currentBoardSeed,
-                    trioCount = currentTrioCount + 2,
-                    maxColHeight = currentMaxColHeight + 2,
+                    trioCount = currentTrioCount + extra,
+                    maxColHeight = currentMaxColHeight + extra,
                     dishVariety = currentDishVariety
                 )
             } else {
@@ -322,16 +328,17 @@ class GameEngine(
             val board = PlayerBoard(slot)
             board.reset(boardCols)
             board.handicap = h
+            board.handicapStreak = streak
             if (h == WinnerHandicap.EXTRA_TRIO && selectedMode == GameMode.BATTLE) {
-                repeat(2) {
+                repeat(WinnerHandicap.extraRows(streak)) {
                     board.pushTopRow(BoardGenerator.generateBattleRow(rng, dishVariety = 5))
                 }
             }
             if (h == WinnerHandicap.LATE_START) {
-                board.stunTimer = 1.8f
+                board.stunTimer = WinnerHandicap.lateStartSeconds(streak)
             }
             if (h == WinnerHandicap.PENALTY_HEADSTART && selectedMode == GameMode.BATTLE) {
-                board.penaltyProgress = 0.75f
+                board.penaltyProgress = WinnerHandicap.penaltyProgress(streak)
             }
             activeBoards.add(board)
         }
@@ -354,15 +361,18 @@ class GameEngine(
     private fun resetPlayerBoard(board: PlayerBoard) {
         if (board.eliminated || board.finished) return
         val keptHandicap = board.handicap
+        val keptStreak = board.handicapStreak
         val extraTrio = selectedMode == GameMode.RACE && keptHandicap == WinnerHandicap.EXTRA_TRIO
+        val extra = if (extraTrio) WinnerHandicap.extraTrios(keptStreak) else 0
         val regenerated = BoardGenerator.generateSolvableBoard(
             seed = currentBoardSeed,
-            trioCount = if (extraTrio) currentTrioCount + 2 else currentTrioCount,
-            maxColHeight = if (extraTrio) currentMaxColHeight + 2 else currentMaxColHeight,
+            trioCount = currentTrioCount + extra,
+            maxColHeight = currentMaxColHeight + extra,
             dishVariety = currentDishVariety
         )
         board.reset(regenerated)
         board.handicap = keptHandicap
+        board.handicapStreak = keptStreak
         board.floatingTexts.add(
             FloatingText(0.5f, 0.45f, -0.14f, "NEUSTART!", Color.parseColor("#FFF59D"), 0.8f, 0.8f, 1.05f)
         )
@@ -546,7 +556,11 @@ class GameEngine(
             board.mistakes++
             board.comboCount = 0
             board.comboTimer = 0f
-            board.stunTimer = if (board.handicap == WinnerHandicap.LONGER_STUN) 2.0f else PlayerBoard.STUN_DURATION
+            board.stunTimer = if (board.handicap == WinnerHandicap.LONGER_STUN) {
+                WinnerHandicap.stunSeconds(board.handicapStreak)
+            } else {
+                PlayerBoard.STUN_DURATION
+            }
             board.shakeTimer = PlayerBoard.SHAKE_DURATION
             board.flashTimer = 0.35f
             board.flashColor = Color.parseColor("#D32F2F")
@@ -612,6 +626,7 @@ class GameEngine(
         if (selectedMode == GameMode.SOLO_PUZZLE) {
             pendingHandicap = null
             pendingHandicapSlot = null
+            pendingHandicapStreak = 0
             sound.playVictory()
             phase = GamePhase.ROUND_OVER
             return
@@ -622,8 +637,10 @@ class GameEngine(
         if (winner.roundWins >= winsNeeded) {
             pendingHandicap = null
             pendingHandicapSlot = null
+            pendingHandicapStreak = 0
             phase = GamePhase.MATCH_OVER
         } else {
+            pendingHandicapStreak = if (pendingHandicapSlot === winner) pendingHandicapStreak + 1 else 1
             pendingHandicapSlot = winner
             pendingHandicap = WinnerHandicap.pickRandom(selectedMode, rng)
             phase = GamePhase.ROUND_OVER

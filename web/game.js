@@ -216,13 +216,27 @@
   const ROUND_OVER_INPUT_LOCK = 0.8;
   const COUNTDOWN_DURATION = 3.3;
 
+  const HANDICAP_MAX_TIER = 4;
   const HANDICAPS = {
-    EXTRA_TRIO: { id: 'EXTRA_TRIO', label: '+2 TRIOS', battleLabel: '+2 REIHEN', short: '6 Gerichte mehr', battleShort: '2 Reihen höher' },
-    LATE_START: { id: 'LATE_START', label: 'START +1,8 s', battleLabel: 'START +1,8 s', short: '1,8 s später los', battleShort: '1,8 s später los' },
-    LONGER_STUN: { id: 'LONGER_STUN', label: 'FEHLER 2,0 s', battleLabel: 'FEHLER 2,0 s', short: 'Langer Fehler-Stun', battleShort: 'Langer Fehler-Stun' },
-    PENALTY_HEADSTART: { id: 'PENALTY_HEADSTART', label: 'STRAFE 75 %', battleLabel: 'STRAFE 75 %', short: 'Straf-Balken fast voll', battleShort: 'Straf-Balken fast voll' },
-    STEAM_FOG: { id: 'STEAM_FOG', label: 'DAMPF-NEBEL', battleLabel: 'DAMPF-NEBEL', short: 'Dichter Dampf-Nebel', battleShort: 'Dichter Dampf-Nebel' }
+    EXTRA_TRIO: { id: 'EXTRA_TRIO' },
+    LATE_START: { id: 'LATE_START' },
+    LONGER_STUN: { id: 'LONGER_STUN' },
+    PENALTY_HEADSTART: { id: 'PENALTY_HEADSTART' },
+    STEAM_FOG: { id: 'STEAM_FOG' }
   };
+
+  function handicapTier(streak) {
+    return Math.max(1, Math.min(HANDICAP_MAX_TIER, streak || 1));
+  }
+  function handicapExtraTrios(streak) { return handicapTier(streak); }
+  function handicapExtraRows(streak) { return handicapTier(streak); }
+  function handicapLateStart(streak) { return +(1.0 + (handicapTier(streak) - 1) * 0.8).toFixed(1); }
+  function handicapStun(streak) { return +(1.4 + (handicapTier(streak) - 1) * 0.6).toFixed(1); }
+  function handicapPenalty(streak) { return [0.50, 0.70, 0.85, 0.95][handicapTier(streak) - 1]; }
+  function handicapFogOverlay(streak) { return [0.58, 0.74, 0.86, 0.94][handicapTier(streak) - 1]; }
+  function handicapFogPuffAlpha(streak) { return [0.42, 0.56, 0.68, 0.78][handicapTier(streak) - 1]; }
+  function handicapFogPuffCount(streak) { return 4 + handicapTier(streak) * 2; }
+  function fmtDe(val) { return val.toFixed(1).replace('.', ','); }
 
   function pickRandomHandicap(mode) {
     const pool = mode === 'BATTLE'
@@ -231,14 +245,34 @@
     return pool[Math.floor(Math.random() * pool.length)];
   }
 
-  function handicapLabel(h, mode) {
+  function handicapLabel(h, mode, streak = 1) {
     if (!h) return '';
-    return mode === 'BATTLE' ? h.battleLabel : h.label;
+    const tier = handicapTier(streak);
+    if (h.id === 'EXTRA_TRIO') {
+      if (mode === 'BATTLE') return tier === 1 ? '+1 REIHE' : `+${tier} REIHEN`;
+      return tier === 1 ? '+1 TRIO' : `+${tier} TRIOS`;
+    }
+    if (h.id === 'LATE_START') return `START +${fmtDe(handicapLateStart(tier))} s`;
+    if (h.id === 'LONGER_STUN') return `FEHLER ${fmtDe(handicapStun(tier))} s`;
+    if (h.id === 'PENALTY_HEADSTART') return `STRAFE ${Math.round(handicapPenalty(tier) * 100)} %`;
+    if (h.id === 'STEAM_FOG') return tier >= 2 ? `NEBEL ×${tier}` : 'DAMPF-NEBEL';
+    return '';
   }
 
-  function handicapShort(h, mode) {
+  function handicapShort(h, mode, streak = 1) {
     if (!h) return '';
-    return mode === 'BATTLE' ? h.battleShort : h.short;
+    const tier = handicapTier(streak);
+    if (h.id === 'EXTRA_TRIO') {
+      if (mode === 'BATTLE') return tier === 1 ? '1 Reihe höher' : `${tier} Reihen höher`;
+      return `${tier * 3} Gerichte mehr`;
+    }
+    if (h.id === 'LATE_START') return `${fmtDe(handicapLateStart(tier))} s später los`;
+    if (h.id === 'LONGER_STUN') return 'Langer Fehler-Stun';
+    if (h.id === 'PENALTY_HEADSTART') return tier >= 3 ? 'Straf-Balken fast voll' : 'Straf-Balken gefüllt';
+    if (h.id === 'STEAM_FOG') {
+      return ['Vernebelte Sicht', 'Dichter Dampf-Nebel', 'Sehr dichter Nebel', 'Extrem dichter Nebel'][tier - 1];
+    }
+    return '';
   }
 
   let countdownTimer = 0;
@@ -250,6 +284,7 @@
   let lastWinner = null;
   let pendingHandicap = null;
   let pendingHandicapSlot = null;
+  let pendingHandicapStreak = 0;
   let pauseIdx = 0;
   const pauseItems = ['Fortsetzen', 'Runde neu starten', 'Zurück zur Lobby'];
   let animTime = 0;
@@ -309,6 +344,7 @@
     lastWinner = null;
     pendingHandicap = null;
     pendingHandicapSlot = null;
+    pendingHandicapStreak = 0;
     setupRound();
   }
 
@@ -326,12 +362,15 @@
     const initialCols = generateSolvableBoard(currentSeed, currentTrioCount, currentMaxH, currentVariety);
     activeBoards = chosen.map(slot => {
       const h = (mode !== 'SOLO' && pendingHandicapSlot === slot) ? pendingHandicap : null;
+      const streak = h ? Math.max(1, pendingHandicapStreak) : 0;
       let cols = initialCols.map(c => c.slice());
       if (h && h.id === 'EXTRA_TRIO') {
         if (mode === 'RACE') {
-          cols = generateSolvableBoard(currentSeed, currentTrioCount + 2, currentMaxH + 2, currentVariety).map(c => c.slice());
+          const extra = handicapExtraTrios(streak);
+          cols = generateSolvableBoard(currentSeed, currentTrioCount + extra, currentMaxH + extra, currentVariety).map(c => c.slice());
         } else if (mode === 'BATTLE') {
-          for (let r = 0; r < 2; r++) {
+          const rows = handicapExtraRows(streak);
+          for (let r = 0; r < rows; r++) {
             for (let c = 0; c < COLUMNS; c++) {
               cols[c].unshift(Math.floor(Math.random() * DISHES.length));
             }
@@ -344,11 +383,12 @@
         cursor: 2,
         held: [],
         handicap: h,
-        stun: (h && h.id === 'LATE_START') ? 1.8 : 0,
+        handicapStreak: streak,
+        stun: (h && h.id === 'LATE_START') ? handicapLateStart(streak) : 0,
         shake: 0,
         flash: 0,
         flashColor: C.ochre,
-        penalty: (h && h.id === 'PENALTY_HEADSTART' && mode === 'BATTLE') ? 0.75 : 0,
+        penalty: (h && h.id === 'PENALTY_HEADSTART' && mode === 'BATTLE') ? handicapPenalty(streak) : 0,
         pushOffset: 0,
         score: 0,
         combo: 0,
@@ -375,9 +415,8 @@
   function resetPlayerBoard(board) {
     if (!board || board.eliminated || board.finished) return;
     const isExtraTrioRace = currentMode().id === 'RACE' && board.handicap && board.handicap.id === 'EXTRA_TRIO';
-    board.cols = isExtraTrioRace
-      ? generateSolvableBoard(currentSeed, currentTrioCount + 2, currentMaxH + 2, currentVariety)
-      : generateSolvableBoard(currentSeed, currentTrioCount, currentMaxH, currentVariety);
+    const extra = isExtraTrioRace ? handicapExtraTrios(board.handicapStreak) : 0;
+    board.cols = generateSolvableBoard(currentSeed, currentTrioCount + extra, currentMaxH + extra, currentVariety);
     board.held = [];
     board.cursor = 2;
     board.stun = 0;
@@ -455,7 +494,7 @@
       board.held = [];
       board.combo = 0;
       board.comboTimer = 0;
-      board.stun = (board.handicap && board.handicap.id === 'LONGER_STUN') ? 2.0 : STUN_DURATION;
+      board.stun = (board.handicap && board.handicap.id === 'LONGER_STUN') ? handicapStun(board.handicapStreak) : STUN_DURATION;
       board.shake = SHAKE_DURATION;
       board.flash = 0.34;
       board.flashColor = C.terracotta;
@@ -496,6 +535,7 @@
     if (currentMode().id === 'SOLO') {
       pendingHandicap = null;
       pendingHandicapSlot = null;
+      pendingHandicapStreak = 0;
       phase = 'ROUND_OVER';
       return;
     }
@@ -503,8 +543,10 @@
     if (winnerSlot.roundWins >= roundsToWin) {
       pendingHandicap = null;
       pendingHandicapSlot = null;
+      pendingHandicapStreak = 0;
       phase = 'MATCH_OVER';
     } else {
+      pendingHandicapStreak = (pendingHandicapSlot === winnerSlot) ? pendingHandicapStreak + 1 : 1;
       pendingHandicapSlot = winnerSlot;
       pendingHandicap = pickRandomHandicap(currentMode().id);
       phase = 'ROUND_OVER';
@@ -1110,12 +1152,14 @@
       ctx.fillStyle = C.ink; ctx.fillText(lbl, w * 0.5 + 6, h * 0.58 + 6);
       ctx.fillStyle = countdownNum <= 0 ? C.sage : C.ochre; ctx.fillText(lbl, w * 0.5, h * 0.58);
       if (currentMode().id !== 'SOLO' && pendingHandicap && pendingHandicapSlot) {
-        const bw = Math.min(w * 0.72, h * 0.92), bh = h * 0.082;
+        const streak = Math.max(1, pendingHandicapStreak);
+        const bw = Math.min(w * 0.78, h * 1.05), bh = h * 0.082;
         const bx = (w - bw) / 2, by = h * 0.68;
         drawComicPanel(bx, by, bw, bh, 12, C.terracotta, C.ochre, 5, 3);
         ctx.fillStyle = C.beige;
-        ctx.font = `bold ${h * 0.029}px sans-serif`;
-        const hText = `HANDICAP ${CHARACTERS[pendingHandicapSlot.charIdx].name}: ${handicapLabel(pendingHandicap, currentMode().id)}  ·  ${handicapShort(pendingHandicap, currentMode().id)}`;
+        ctx.font = `bold ${h * 0.027}px sans-serif`;
+        const streakTag = streak >= 2 ? ` (${streak}× SERIE)` : '';
+        const hText = `HANDICAP ${CHARACTERS[pendingHandicapSlot.charIdx].name}${streakTag}: ${handicapLabel(pendingHandicap, currentMode().id, streak)}  ·  ${handicapShort(pendingHandicap, currentMode().id, streak)}`;
         ctx.fillText(hText, w * 0.5, by + bh * 0.64);
       }
     } else if (phase === 'PAUSED') {
@@ -1149,7 +1193,8 @@
         if (!isMatch && currentMode().id !== 'SOLO' && pendingHandicap) {
           ctx.fillStyle = C.terracotta;
           ctx.font = `bold ${h * 0.025}px sans-serif`;
-          ctx.fillText('Handicap nächste Runde: ???', tx, py + ph * 0.54);
+          const hint = pendingHandicapStreak >= 2 ? `Handicap nächste Runde (${pendingHandicapStreak}× Serie): ???` : 'Handicap nächste Runde: ???';
+          ctx.fillText(hint, tx, py + ph * 0.54);
         }
         ctx.fillStyle = C.sage; ctx.font = `bold ${h * 0.032}px sans-serif`;
         if (isMatch) {
@@ -1255,27 +1300,30 @@
     }
 
     if (b.handicap && b.handicap.id === 'STEAM_FOG' && !b.eliminated && !b.finished) {
+      const streak = Math.max(1, b.handicapStreak || 1);
       ctx.save();
       for (let c = 0; c < COLUMNS; c++) {
         const list = b.cols[c];
         if (list.length <= 1) continue;
         const fogH = (list.length - 1) * tileSize;
-        ctx.fillStyle = 'rgba(237,226,204,0.78)';
+        ctx.fillStyle = `rgba(237,226,204,${handicapFogOverlay(streak)})`;
         ctx.fillRect(gridLeft + c * tileSize + 2, playTop + pushPx, tileSize - 4, fogH);
       }
-      ctx.fillStyle = 'rgba(237,226,204,0.62)';
-      for (let i = 0; i < 9; i++) {
-        const fx = gridLeft + ((i * 0.12 + 0.06 + Math.sin(animTime * 0.9 + i * 1.4) * 0.06) * gridW);
+      ctx.fillStyle = `rgba(237,226,204,${handicapFogPuffAlpha(streak)})`;
+      const puffCount = handicapFogPuffCount(streak);
+      const puffScale = 0.48 + (handicapTier(streak) - 1) * 0.08;
+      for (let i = 0; i < puffCount; i++) {
+        const fx = gridLeft + (((i / puffCount) * 0.88 + 0.06 + Math.sin(animTime * 0.9 + i * 1.4) * 0.06) * gridW);
         const fy = playTop + tileSize * (0.75 + (i % 3) * 1.15) + Math.cos(animTime * 1.1 + i) * tileSize * 0.22;
         ctx.beginPath();
-        ctx.arc(fx, fy, tileSize * (0.58 + (i % 2) * 0.18), 0, Math.PI * 2);
+        ctx.arc(fx, fy, tileSize * (puffScale + (i % 2) * 0.16), 0, Math.PI * 2);
         ctx.fill();
       }
       ctx.restore();
     }
 
     if (b.handicap && !b.eliminated && !b.finished) {
-      const tagText = handicapLabel(b.handicap, currentMode().id);
+      const tagText = handicapLabel(b.handicap, currentMode().id, Math.max(1, b.handicapStreak || 1));
       const tagFont = Math.max(9, Math.min(13, hdrH * 0.19));
       ctx.font = `bold ${tagFont}px sans-serif`;
       const tagW = Math.min(rw * 0.56, ctx.measureText(tagText).width + 16);

@@ -634,7 +634,8 @@ class GameRenderer(private val resources: Resources) {
         }
 
         if (board.handicap == WinnerHandicap.STEAM_FOG && !board.eliminated && !board.finished) {
-            fillPaint.color = Color.argb(198, 237, 226, 204)
+            val streak = board.handicapStreak.coerceAtLeast(1)
+            fillPaint.color = Color.argb(WinnerHandicap.fogOverlayAlpha(streak), 237, 226, 204)
             for (c in 0 until PlayerBoard.COLUMNS) {
                 val colList = board.columns[c]
                 if (colList.size <= 1) continue
@@ -642,17 +643,19 @@ class GameRenderer(private val resources: Resources) {
                 val fogH = (colList.size - 1) * tileSize
                 canvas.drawRect(colLeft + 2f, playTop + pushOffsetPx, colLeft + tileSize - 2f, playTop + pushOffsetPx + fogH, fillPaint)
             }
-            fillPaint.color = Color.argb(158, 237, 226, 204)
-            for (i in 0 until 9) {
-                val fx = gridLeft + (i * 0.12f + 0.06f + sin(engine.animTime * 0.9f + i * 1.4f) * 0.06f) * gridW
+            fillPaint.color = Color.argb(WinnerHandicap.fogPuffAlpha(streak), 237, 226, 204)
+            val puffCount = WinnerHandicap.fogPuffCount(streak)
+            val puffScale = 0.48f + (WinnerHandicap.tierFor(streak) - 1) * 0.08f
+            for (i in 0 until puffCount) {
+                val fx = gridLeft + ((i / puffCount.toFloat()) * 0.88f + 0.06f + sin(engine.animTime * 0.9f + i * 1.4f) * 0.06f) * gridW
                 val fy = playTop + tileSize * (0.75f + (i % 3) * 1.15f) + cos(engine.animTime * 1.1f + i) * tileSize * 0.22f
-                canvas.drawCircle(fx, fy, tileSize * (0.58f + (i % 2) * 0.18f), fillPaint)
+                canvas.drawCircle(fx, fy, tileSize * (puffScale + (i % 2) * 0.16f), fillPaint)
             }
         }
 
         board.handicap?.let { h ->
             if (!board.eliminated && !board.finished) {
-                val tagText = h.labelFor(engine.selectedMode)
+                val tagText = h.labelFor(engine.selectedMode, board.handicapStreak.coerceAtLeast(1))
                 val tagTextSize = (headerH * 0.19f).coerceIn(10f, 14f)
                 textPaint.textSize = tagTextSize
                 textPaint.textAlign = Paint.Align.CENTER
@@ -833,15 +836,17 @@ class GameRenderer(private val resources: Resources) {
         val handicap = engine.pendingHandicap
         val hSlot = engine.pendingHandicapSlot
         if (engine.selectedMode != GameMode.SOLO_PUZZLE && handicap != null && hSlot != null) {
-            val bw = min(w * 0.72f, h * 0.92f)
+            val streak = engine.pendingHandicapStreak.coerceAtLeast(1)
+            val bw = min(w * 0.78f, h * 1.05f)
             val bh = h * 0.082f
             val bx = (w - bw) / 2f
             val by = h * 0.68f
             val pillRect = RectF(bx, by, bx + bw, by + bh)
             drawComicPanel(canvas, pillRect, 12f, TERRACOTTA, OCHRE, shadowOff = 5f, strokeWidth = 3f)
             textPaint.color = BEIGE
-            textPaint.textSize = h * 0.029f
-            val hText = "HANDICAP ${hSlot.character.displayName}: ${handicap.labelFor(engine.selectedMode)}  ·  ${handicap.shortFor(engine.selectedMode)}"
+            textPaint.textSize = h * 0.027f
+            val streakTag = if (streak >= 2) " (${streak}× SERIE)" else ""
+            val hText = "HANDICAP ${hSlot.character.displayName}$streakTag: ${handicap.labelFor(engine.selectedMode, streak)}  ·  ${handicap.shortFor(engine.selectedMode, streak)}"
             canvas.drawText(hText, w * 0.5f, by + bh * 0.64f, textPaint)
         }
     }
@@ -918,7 +923,9 @@ class GameRenderer(private val resources: Resources) {
             if (engine.selectedMode != GameMode.SOLO_PUZZLE && engine.pendingHandicap != null) {
                 textPaint.color = TERRACOTTA
                 textPaint.textSize = h * 0.025f
-                canvas.drawText("Handicap nächste Runde: ???", tx, rect.top + panelH * 0.54f, textPaint)
+                val streak = engine.pendingHandicapStreak
+                val hint = if (streak >= 2) "Handicap nächste Runde (${streak}× Serie): ???" else "Handicap nächste Runde: ???"
+                canvas.drawText(hint, tx, rect.top + panelH * 0.54f, textPaint)
             }
 
             textPaint.color = SAGE

@@ -66,6 +66,7 @@ class PlayerBoard(
 
     /** Zufälliges Handicap für den Gewinner der vorherigen Runde. */
     var handicap: WinnerHandicap? = null
+    var handicapStreak: Int = 0
 
     /** Effekt-Listen im normierten Board-Koordinatensystem (werden im Renderer umgerechnet). */
     val particles: MutableList<Particle> = mutableListOf()
@@ -103,6 +104,7 @@ class PlayerBoard(
         finished = false
         isDeadlocked = false
         handicap = null
+        handicapStreak = 0
         particles.clear()
         floatingTexts.clear()
         shotEffects.clear()
