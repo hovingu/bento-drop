@@ -1231,9 +1231,12 @@
   }
 
   function drawBoard(b, rx, ry, rw, rh) {
-    const sx = b.shake > 0 ? (Math.random() * 2 - 1) * (b.shake / SHAKE_DURATION) * rw * 0.03 : 0;
-    ctx.save(); ctx.translate(sx, 0);
-    drawComicPanel(rx, ry, rw, rh, 14, 'rgba(42,47,53,0.93)', (b.eliminated || b.stun > 0) ? C.terracotta : (b.finished ? C.ochre : b.slot.accentColor), 6, b.stun > 0 ? 4.5 : 3);
+    const stunFade = b.stun > 0 ? Math.min(1, b.stun / 0.25) : 0;
+    const stunVibX = b.stun > 0 ? Math.sin(animTime * 68) * (rw * 0.0085) * stunFade : 0;
+    const stunVibY = b.stun > 0 ? Math.cos(animTime * 54) * (rh * 0.0035) * stunFade : 0;
+    const sx = (b.shake > 0 ? (Math.random() * 2 - 1) * (b.shake / SHAKE_DURATION) * rw * 0.03 : 0) + stunVibX;
+    ctx.save(); ctx.translate(sx, stunVibY);
+    drawComicPanel(rx, ry, rw, rh, 14, 'rgba(42,47,53,0.93)', b.eliminated ? C.terracotta : (b.finished ? C.ochre : b.slot.accentColor), 6, b.finished ? 4.5 : 3);
 
     const hdrH = rh * 0.115;
     ctx.fillStyle = C.panelDark; roundRect(rx + 6, ry + 6, rw - 12, hdrH - 6, 10); ctx.fill();
@@ -1405,9 +1408,12 @@
     }
 
     if (b.stun > 0) {
-      drawComicPanel(rx + 8, playTop + playH * 0.36, rw - 16, playH * 0.2, 10, C.terracotta, C.beige, 4, 2.5);
-      ctx.fillStyle = C.beige; ctx.font = `bold ${Math.max(14, rw * 0.08)}px sans-serif`;
-      ctx.fillText('BETÄUBT!', rx + rw / 2, playTop + playH * 0.49);
+      const pulse = (0.5 + 0.5 * Math.sin(animTime * 16)) * stunFade;
+      ctx.fillStyle = `rgba(184,90,74,${(0.05 + 0.06 * pulse).toFixed(3)})`;
+      roundRect(rx, ry, rw, rh, 14); ctx.fill();
+      ctx.strokeStyle = `rgba(184,90,74,${(0.31 + 0.27 * pulse).toFixed(3)})`;
+      ctx.lineWidth = 3;
+      roundRect(rx, ry, rw, rh, 14); ctx.stroke();
     } else if (currentMode().id !== 'BATTLE' && b.deadlocked && !b.finished) {
       drawComicPanel(rx + rw * 0.08, playTop + playH * 0.34, rw * 0.84, playH * 0.28, 12, C.terracotta, C.ochre, 5, 3);
       ctx.fillStyle = C.beige; ctx.font = `bold ${Math.max(16, rw * 0.072)}px sans-serif`;
